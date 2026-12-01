@@ -71,3 +71,8 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Admin 1 reviews/edits and authorizes POs. Authorized POs produce unposted supplier bill drafts for Admin 2.
 - Admin 2 may add/remove SKU lines and edit bill quantities/prices, then must explicitly authorize before saving. Posting atomically records Accounts Payable and receives actual billed quantities into Gudang Lebak. Shortages against the authorized PO become loss sales. Preserve the PO original planned warehouse.
 - Customer invoice draft retains SO SKU/qty. Purchase-price reference comes from saved bills linked to the SO; if unavailable for a SKU, use its most recent saved bill through invoice date, then master purchase price. Apply confirmed R/P/HK thousand-rounded sale-price rules. Preserve price-reference snapshots on issued invoices; inventory COGS remains weighted average.
+
+## Confirmed customer invoice revision — 2026-12-01
+
+- Sales SO immediately exposes an unposted customer invoice draft to Admin 2. Admin 2 can add/remove/change SKU, increase/decrease qty and edit integer rupiah prices. R/P/HK from saved bills remain initial prices, not forced overrides of Admin 2 corrections.
+- Explicit Admin 2 authorization and ready-to-ship confirmation are required before atomic invoice/Accounts Receivable posting. Deduct actual quantities from Gudang Lebak only, protecting stock reserved for other SOs. Reject the whole operation on insufficient free Lebak stock; never silently draw from Kediri/Besar or allow negative stock. Preserve the original SO and all previously posted invoice records.

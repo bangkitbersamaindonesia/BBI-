@@ -70,7 +70,7 @@ export function applyCommand(state,user,action,input){
  case 'bill.finalize':result=finalizeBillDraft(state,input.id,input,'admin2');if(result.bill)result.bill.authorizedBy=user.name;result.response.authorizedBy=user.name;break;
  case 'invoice.issue':{
   if(!['R','P','HK'].includes(input.priceLevel))throw failure('Pilih price level R, P atau HK.');
-  result=issueCustomerInvoice(state,input.id,input,'admin2');break;
+  result=issueCustomerInvoice(state,input.id,input,'admin2');result.invoice.authorizedBy=user.name;result.invoice.issuedBy=user.name;break;
  }
  case 'return.request':{
   if(!['customer','supplier'].includes(input.type)||(user.role==='sales'&&input.type!=='customer')||(user.role==='admin1'&&input.type!=='supplier'))throw failure('Jenis retur tidak diizinkan.',403);
@@ -89,7 +89,7 @@ export function validateState(state){
  const inspect=value=>{if(typeof value==='number'&&(!Number.isFinite(value)||Math.abs(value)>Number.MAX_SAFE_INTEGER))throw failure('Angka transaksi melebihi batas aman.');if(value&&typeof value==='object')Object.values(value).forEach(inspect);};inspect(state);
  if(financialReport(state,'0001-01-01','9999-12-31').difference!==0n)throw failure('Transaksi ditolak karena neraca tidak seimbang.');
 }
-function safeInvoice(i){return {id:i.id,orderId:i.orderId,customer:i.customer,date:i.date,dueDate:i.dueDate,total:i.total,amountDue:i.amountDue,ppn:i.ppn,letterhead:i.letterhead,status:i.status,discountPercent:i.discountPercent,lines:i.lines.map(l=>({sku:l.sku,name:l.name,quantityPcs:l.quantityPcs,price:l.price,grossPrice:l.grossPrice,subtotal:l.subtotal}))};}
+function safeInvoice(i){return {id:i.id,orderId:i.orderId,customer:i.customer,date:i.date,dueDate:i.dueDate,total:i.total,amountDue:i.amountDue,ppn:i.ppn,letterhead:i.letterhead,status:i.status,warehouseId:i.warehouseId,authorizedBy:i.authorizedBy,authorizedAt:i.authorizedAt,discountPercent:i.discountPercent,lines:i.lines.map(l=>({sku:l.sku,name:l.name,quantityPcs:l.quantityPcs,price:l.price,grossPrice:l.grossPrice,subtotal:l.subtotal}))};}
 export function projectState(state,user){
  const result=structuredClone(state);delete result.users;
  if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>po.status==='Siap dikirim'&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
