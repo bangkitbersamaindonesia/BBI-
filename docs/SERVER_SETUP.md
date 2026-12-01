@@ -48,8 +48,8 @@ node server/start.mjs
 
 1. Sales memilih customer miliknya, membuat SO. Pemeriksaan dan reservasi stok mencakup tiga gudang. Draft PO hanya memuat kekurangan.
 2. Admin 1 membuka Sales Order untuk melihat SO terbaru serta stok bebas/alokasi Gudang Lebak, Kediri dan Besar ketika SO disimpan. Saat berpindah menu, data dimuat ulang dari server. Draft PO hanya memuat selisih kekurangan seluruh gudang. Admin 1 membuka Purchase Order, mengoreksi SKU/qty, memilih vendor/gudang/diskon/term of payment, lalu **Simpan**. Otorisasi terkunci sebelum draft disimpan atau ketika form edit terbuka. Setelah Save, buka kembali PO dan otorisasi. **Print / PDF PO** mengambil versi tersimpan dan terotorisasi dari server, lalu pilih Save as PDF dalam dialog cetak. PO stok langsung juga tersedia.
-3. Admin 1 mencocokkan draft bills dengan kiriman fisik; mengonfirmasi respons final. Barang yang kurang dicatat sebagai loss sales dan barang yang diterima menambah stok.
-4. Admin 2 menerbitkan invoice, memilih price level/diskon. Opsi A/B mengikuti SO. Penerbitan mengurangi stok.
+3. PO terotorisasi otomatis menjadi draft bills untuk Admin 2. Draft belum menambah hutang atau stok. Admin 2 dapat menambah/menghapus/mengganti SKU, mengubah qty dan harga, mengisi nomor bills/PPN/tanggal, lalu mengonfirmasi barang diterima serta mengotorisasi sebelum **Otorisasi & Simpan Bills**. Simpan mencatat Accounts Payable dan stok Gudang Lebak secara atomik, termasuk bila gudang tujuan pada PO berbeda. Tujuan PO asli tetap dipertahankan. Kekurangan PO terhadap bills dicatat sebagai loss sales. Tidak ada endpoint edit/hapus bills yang sudah terposting.
+4. Draft invoice tetap mengikuti SKU dan qty SO. Harga beli acuan memakai bills tersimpan untuk SO itu; untuk SKU lain memakai bills SKU terakhir sampai tanggal invoice, lalu harga beli master jika tidak ada bills. Harga jual mengikuti R = 130% harga beli acuan, P = 105% R, HK = 115% R, pembulatan ribuan. Form menampilkan sumber bills serta harga beli acuan; pergantian tanggal, SKU dan level memperbarui harga. Server menghitung ulang ketika diterbitkan serta menyimpan snapshot sumber harga pada invoice. Master harga beli dan HPP rata-rata tertimbang tidak ditimpa. Admin 2 memilih diskon; opsi A/B tetap mengikuti SO. Penerbitan mengurangi stok.
 5. Retur customer diajukan Sales lalu disetujui Admin 1. Retur vendor oleh Admin 1. Persetujuan mengubah stok dan membuat credit yang mengurangi tagihan.
 6. Admin 2 mencatat pembayaran/write-off dengan referensi unik. Admin 3 mencatat Write Checks.
 7. Server menolak angka tidak valid, stok negatif, pemakaian reservasi berlebih dan jurnal tidak seimbang. Bills, invoice, pembayaran dan jurnal terposting tidak memiliki endpoint edit/hapus.
@@ -62,8 +62,8 @@ Status dokumen dan ID pada model lama masih dapat memuat kata `DEMO`; status oto
 Izin diperiksa ulang di setiap endpoint; browser tidak menentukan role. Server menyaring data sebelum mengirim ke browser.
 
 - Sales: katalog tanpa harga beli, customer milik Sales itu, SO sendiri, invoice/retur terkait dan laporan Sales sendiri.
-- Admin 1: pengadaan/bills/retur dan master operasional. Tidak boleh endpoint laporan keuangan, users, audit atau jurnal.
-- Admin 2: invoice/pembayaran dan master operasional; tidak boleh endpoint khusus Admin Super.
+- Admin 1: pengadaan/PO/retur dan master operasional; dapat melihat bills tetapi tidak mengotorisasi atau menyimpannya. Tidak boleh endpoint laporan keuangan, users, audit atau jurnal.
+- Admin 2: otorisasi dan simpan bills, invoice/pembayaran dan master operasional; tidak boleh endpoint khusus Admin Super.
 - Admin 3: checks, master SKU/customer; tidak menerima seluruh SO/bills/invoice.
 - Admin Super: semua tindakan, users, laporan keuangan dan audit.
 

@@ -7,12 +7,13 @@ function admin(role){if(role!=='admin1')throw Error('Langkah ini untuk Admin 1.'
 export function receiveSupplierGoods(store,poId,role){
   admin(role);const po=store.purchaseOrders.find(p=>p.id===poId);
   if(!po?.response||store.receipts.some(r=>r.poId===poId))throw Error('Respons final belum ada atau penerimaan sudah dicatat.');
+  const warehouseId=po.receivingWarehouseId??po.warehouseId;if(!WAREHOUSES.some(w=>w.id===warehouseId))throw Error('Gudang penerimaan tidak valid.');
   const lines=po.response.lines.filter(l=>l.quantityPcs>0);
   if(!lines.length)throw Error('Tidak ada barang supplier untuk diterima.');
-  for(const l of lines){const current=store.balances.find(b=>b.sku===l.sku&&b.warehouseId===po.warehouseId)?.quantityPcs??0;if(!Number.isSafeInteger(current+l.quantityPcs))throw Error('Stok melebihi batas aman.');}
+  for(const l of lines){const current=store.balances.find(b=>b.sku===l.sku&&b.warehouseId===warehouseId)?.quantityPcs??0;if(!Number.isSafeInteger(current+l.quantityPcs))throw Error('Stok melebihi batas aman.');}
   const receiptCosts=planReceiptCosts(store,lines);
-  const at=new Date().toISOString();const receipt={id:`GR-DEMO-${store.receipts.length+1}`,poId,orderId:po.orderId,warehouseId:po.warehouseId,lines:lines.map(l=>({sku:l.sku,quantityPcs:l.quantityPcs})),at};
-  for(const l of lines){let b=store.balances.find(b=>b.sku===l.sku&&b.warehouseId===po.warehouseId);if(!b){b={sku:l.sku,warehouseId:po.warehouseId,quantityPcs:0};store.balances.push(b);}b.quantityPcs+=l.quantityPcs;const demand=store.orders.find(o=>o.id===po.orderId)?.lines.find(item=>item.sku===l.sku)?.quantityPcs??0;const reserved=store.reservations.filter(r=>r.orderId===po.orderId&&r.sku===l.sku).reduce((s,r)=>s+r.quantityPcs,0);const allocate=Math.min(l.quantityPcs,Math.max(0,demand-reserved));if(allocate)store.reservations.push({orderId:po.orderId,sku:l.sku,warehouseId:po.warehouseId,quantityPcs:allocate});store.movements.push({sourceId:receipt.id,kind:'receipt',sku:l.sku,warehouseId:po.warehouseId,quantityDelta:l.quantityPcs,at});}
+  const at=new Date().toISOString();const receipt={id:`GR-DEMO-${store.receipts.length+1}`,poId,orderId:po.orderId,warehouseId,lines:lines.map(l=>({sku:l.sku,quantityPcs:l.quantityPcs})),at};
+  for(const l of lines){let b=store.balances.find(b=>b.sku===l.sku&&b.warehouseId===warehouseId);if(!b){b={sku:l.sku,warehouseId,quantityPcs:0};store.balances.push(b);}b.quantityPcs+=l.quantityPcs;const demand=store.orders.find(o=>o.id===po.orderId)?.lines.find(item=>item.sku===l.sku)?.quantityPcs??0;const reserved=store.reservations.filter(r=>r.orderId===po.orderId&&r.sku===l.sku).reduce((s,r)=>s+r.quantityPcs,0);const allocate=Math.min(l.quantityPcs,Math.max(0,demand-reserved));if(allocate)store.reservations.push({orderId:po.orderId,sku:l.sku,warehouseId,quantityPcs:allocate});store.movements.push({sourceId:receipt.id,kind:'receipt',sku:l.sku,warehouseId,quantityDelta:l.quantityPcs,at});}
   commitCostPools(store,receiptCosts);
   store.receipts.push(receipt);po.history.push({action:`${receipt.id}: barang dikonfirmasi diterima dan dialokasikan ke SO`,at});return receipt;
 }

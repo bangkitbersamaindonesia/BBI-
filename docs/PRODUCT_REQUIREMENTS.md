@@ -64,3 +64,10 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Tax registration/status and required invoice format / e-Faktur integration?
 - Currency other than IDR? Discount terms, prepayments, shipping/landed costs?
 - Approval matrix, roles, branch separation, payroll/manufacturing scope?
+
+
+## Confirmed BBI workflow revision — 2026-12-01
+
+- Admin 1 reviews/edits and authorizes POs. Authorized POs produce unposted supplier bill drafts for Admin 2.
+- Admin 2 may add/remove SKU lines and edit bill quantities/prices, then must explicitly authorize before saving. Posting atomically records Accounts Payable and receives actual billed quantities into Gudang Lebak. Shortages against the authorized PO become loss sales. Preserve the PO original planned warehouse.
+- Customer invoice draft retains SO SKU/qty. Purchase-price reference comes from saved bills linked to the SO; if unavailable for a SKU, use its most recent saved bill through invoice date, then master purchase price. Apply confirmed R/P/HK thousand-rounded sale-price rules. Preserve price-reference snapshots on issued invoices; inventory COGS remains weighted average.

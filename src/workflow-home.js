@@ -12,7 +12,7 @@ const lanes = [
   ]},
   {title:'Vendor', tone:'green', steps:[
     ['▤','Purchase Order','Purchasing','Admin 1 · otorisasi PO kekurangan atau pengisian stok','admin1'],
-    ['▣','Penerimaan & Bills','Purchasing','Admin 1 · cocokkan kiriman, tambah stok, catat loss sales','admin1'],
+    ['▣','Penerimaan & Bills','Purchasing','Admin 2 · otorisasi bills, stok Gudang Lebak, hutang dan loss sales','admin2'],
     ['↗','Bayar bills','Payments','Admin 2 · catat pembayaran utang'],
   ], shortcuts:[
     ['◇','Vendor Center','Vendor Center','Profil dan riwayat supplier'],

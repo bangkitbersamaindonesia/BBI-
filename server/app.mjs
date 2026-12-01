@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {draftInvoicePricing,invoicePriceQuote} from '../src/invoice-pricing.js';
 import {purchaseOrderForPrint,purchaseOrderHtml} from './purchase-order-print.mjs';
 import {syncLedger} from './ledger.mjs';
 import {readFile} from 'node:fs/promises';
@@ -70,6 +71,12 @@ export function createApp(db,config=configuration(),options={}){
    if(path==='/api/me'&&req.method==='GET'){send(res,200,{user,csrf:session.csrf,actions:Object.keys(permissions).filter(a=>permissions[a].includes(user.role)),production:config.production});return;}
    if(path.startsWith('/api/purchase-orders/')&&path.endsWith('/print')&&req.method==='GET'){
     const id=decodeURIComponent(path.slice('/api/purchase-orders/'.length,-'/print'.length));const {state}=readState(db);const po=purchaseOrderForPrint(state,id,user);appendAudit(db,user.id,'po.print',null,'',encode({id:po.id,savedAt:po.savedAt,authorizedAt:po.authorizedAt}));res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(purchaseOrderHtml(state,po));return;
+   }
+   if(path==='/api/invoice-pricing'&&req.method==='GET'){
+    if(!['admin2','superadmin'].includes(user.role))throw failure('Akses harga invoice ditolak.',403);
+    const {state}=readState(db),order=state.orders.find(o=>o.id===url.searchParams.get('orderId'));if(!order)throw failure('SO tidak ditemukan.',404);
+    const date=url.searchParams.get('date')??new Date().toISOString().slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date)))throw failure('Tanggal invoice tidak valid.');const level=url.searchParams.get('level')??'R';
+    send(res,200,{...draftInvoicePricing(state,order,level,date),products:state.products.map(p=>({sku:p.sku,...invoicePriceQuote(state,order.id,p.sku,level,date)}))});return;
    }
    if(path==='/api/state'&&req.method==='GET'){
     const {revision,state}=readState(db);const users=db.prepare('SELECT id,name,role,active FROM users').all();state.users=users;

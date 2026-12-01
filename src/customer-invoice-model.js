@@ -1,5 +1,5 @@
 import {paymentDueDate} from './payment-due-date.js';
-import {priceForLevel} from './price-level.js';
+import {invoicePriceQuote} from './invoice-pricing.js';
 import { dispatchCustomerOrder } from './fulfillment-model.js';
 import { previewInvoiceAmounts } from './invoice-preview-model.js';
 export function issueCustomerInvoice(store,orderId,input,role){
@@ -8,7 +8,7 @@ export function issueCustomerInvoice(store,orderId,input,role){
  const copy=structuredClone(store);const order=copy.orders.find(o=>o.id===orderId);if(!order)throw Error('SO tidak ditemukan.');
  const letterhead = order.letterhead ?? 'B';
  if (!['A','B'].includes(letterhead)) throw Error('Opsi invoice Sales Order tidak valid.');
- const seen=new Set();const grossLines=input.lines.map(raw=>{const p=copy.products.find(p=>p.sku===raw.sku);if(!p||seen.has(raw.sku))throw Error('Pilih SKU valid tanpa duplikat.');seen.add(raw.sku);const qty=String(raw.quantityPcs);const price=String(input.priceLevel === undefined ? raw.price : priceForLevel(p.purchasePrice, input.priceLevel));if(!/^\d+$/.test(qty)||!Number.isSafeInteger(Number(qty))||Number(qty)<=0||!/^\d+$/.test(price)||!Number.isSafeInteger(Number(price)))throw Error('Qty harus pcs bulat positif dan harga rupiah bulat tidak negatif.');return {sku:p.sku,price:Number(price),quantityPcs:Number(qty)};});
+ const seen=new Set();const grossLines=input.lines.map(raw=>{const p=copy.products.find(p=>p.sku===raw.sku);if(!p||seen.has(raw.sku))throw Error('Pilih SKU valid tanpa duplikat.');seen.add(raw.sku);const qty=String(raw.quantityPcs);const price=String(input.priceLevel === undefined ? raw.price : invoicePriceQuote(copy,orderId,p.sku,input.priceLevel,input.date).price);if(!/^\d+$/.test(qty)||!Number.isSafeInteger(Number(qty))||Number(qty)<=0||!/^\d+$/.test(price)||!Number.isSafeInteger(Number(price)))throw Error('Qty harus pcs bulat positif dan harga rupiah bulat tidak negatif.');return {sku:p.sku,price:Number(price),quantityPcs:Number(qty)};});
  const calculated=previewInvoiceAmounts({lines:grossLines},[],input.discountPercent||'0');
  const sourceLines=structuredClone(order.lines);
  const lines=order.lines.map(sale=>{const chosen=calculated.lines.find(l=>l.sku===sale.sku);if(chosen){sale.price=Number(chosen.discountedPrice);sale.subtotal=sale.quantityPcs*sale.price;}return {sku:sale.sku,originalPcs:chosen?.quantityPcs??0,substitutePcs:0,reason:chosen?.quantityPcs===sale.quantityPcs?'':'Disesuaikan Admin 2 pada draft invoice'};});
@@ -20,7 +20,7 @@ export function issueCustomerInvoice(store,orderId,input,role){
  const customer=copy.customers?.find(c=>c.name===order.customer);
  const dueDate=paymentDueDate(invoice.date,customer?.terms);
  if(dueDate)invoice.dueDate=dueDate;
- invoice.lines=invoice.lines.map(l=>({...l,grossPrice:grossLines.find(g=>g.sku===l.sku).price}));
+ invoice.lines=invoice.lines.map(l=>({...l,grossPrice:grossLines.find(g=>g.sku===l.sku).price,...(input.priceLevel!==undefined?{pricingReference:invoicePriceQuote(copy,orderId,l.sku,input.priceLevel,input.date)}:{})}));
  if(input.priceLevel!==undefined)invoice.priceLevel=input.priceLevel;
  invoice.discountPercent=calculated.percent;invoice.letterhead=letterhead;invoice.issuedBy='Admin 2';invoice.status='Diterbitkan · demo';invoice.dpp=letterhead==='A'?Number(calculated.dpp):0;invoice.ppn=letterhead==='A'?Number(calculated.ppn):0;const payable=calculated.total+BigInt(invoice.ppn);if(payable>BigInt(Number.MAX_SAFE_INTEGER))throw Error('Jumlah invoice melebihi batas aman.');invoice.amountDue=Number(payable);
  order.history.push({action:`Invoice diterbitkan Admin 2, opsi ${letterhead}, diskon ${calculated.percent}%`,at:new Date().toISOString()});Object.assign(store,copy);return result;

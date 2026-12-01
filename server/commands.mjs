@@ -20,7 +20,7 @@ export const permissions={
  'arrival.set':['superadmin'],'vendor.save':['admin1','admin2','superadmin'],
  'so.create':['sales','superadmin'],'so.edit':['sales','superadmin'],'so.delete':['sales','superadmin'],
  'po.create':['admin1','superadmin'],'po.edit':['admin1','superadmin'],'po.approve':['admin1','superadmin'],
- 'bill.finalize':['admin1','superadmin'],'invoice.issue':['admin2','superadmin'],
+ 'bill.finalize':['admin2','superadmin'],'invoice.issue':['admin2','superadmin'],
  'return.request':['sales','admin1','superadmin'],'return.decide':['admin1','superadmin'],
  'payment.record':['admin2','superadmin'],'check.create':['admin3','superadmin']
 };
@@ -67,7 +67,7 @@ export function applyCommand(state,user,action,input){
   const po=state.purchaseOrders.find(p=>p.id===input.id);if(!purchaseOrderSaved(po))throw failure('Klik Simpan pada draft PO sebelum otorisasi.',409);if(!state.vendors.some(v=>v.name===po?.supplier&&v.active!==false)||!po?.paymentTerms||!po.lines.length)throw failure('Lengkapi vendor, barang dan term of payment sebelum otorisasi.');
   result=readyPurchaseOrder(state,input.id,'admin1');break;
  }
- case 'bill.finalize':result=finalizeBillDraft(state,input.id,input,'admin1');break;
+ case 'bill.finalize':result=finalizeBillDraft(state,input.id,input,'admin2');if(result.bill)result.bill.authorizedBy=user.name;result.response.authorizedBy=user.name;break;
  case 'invoice.issue':{
   if(!['R','P','HK'].includes(input.priceLevel))throw failure('Pilih price level R, P atau HK.');
   result=issueCustomerInvoice(state,input.id,input,'admin2');break;
@@ -92,6 +92,7 @@ export function validateState(state){
 function safeInvoice(i){return {id:i.id,orderId:i.orderId,customer:i.customer,date:i.date,dueDate:i.dueDate,total:i.total,amountDue:i.amountDue,ppn:i.ppn,letterhead:i.letterhead,status:i.status,discountPercent:i.discountPercent,lines:i.lines.map(l=>({sku:l.sku,name:l.name,quantityPcs:l.quantityPcs,price:l.price,grossPrice:l.grossPrice,subtotal:l.subtotal}))};}
 export function projectState(state,user){
  const result=structuredClone(state);delete result.users;
+ if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>po.status==='Siap dikirim'&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
  if(user.role==='superadmin')return result;
  // Accounting chart is only sent as operational bank/expense selectors to admins.
  result.accounts=result.accounts.filter(a=>['cash_bank','expense'].includes(a.group)||a.id==='PPN-OUT');

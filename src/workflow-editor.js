@@ -1,4 +1,4 @@
-import {priceForLevel} from './price-level.js';
+import {invoicePriceQuote} from './invoice-pricing.js';
 import { demoStore as store } from './demo-store.js';
 import { WAREHOUSES } from './sku-model.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,10 +12,10 @@ export function handleEditor(root){
  root.addEventListener('click',e=>{const add=e.target.closest('[data-add-edit]');if(add){const form=add.closest('form');form.querySelector('.editable-items').insertAdjacentHTML('beforeend',editorRow({},add.dataset.addEdit));}const remove=e.target.closest('[data-remove-edit]');if(remove)remove.closest('.editable-item').remove();const omit=e.target.closest('[data-omit-dispatch]');if(omit){const row=omit.closest('.dispatch-line');row.querySelector('.dispatch-original').value='0';row.querySelector('.dispatch-sub-qty').value='0';row.querySelector('.dispatch-sub-sku').value='';row.querySelector('.dispatch-reason').value='Dihapus dari invoice oleh Admin 1';}});
  root.addEventListener('change',e=>{
   const invoice=e.target.closest('.customer-dispatch');
-  if(invoice && e.target.matches('.edit-sku, [name="priceLevel"]')){
+  if(invoice && e.target.matches('.edit-sku, [name="priceLevel"], [name="date"]')){
    for(const row of invoice.querySelectorAll('.editable-item')){
     const product=store.products.find(p=>p.sku===row.querySelector('.edit-sku').value);
-    row.querySelector('.edit-price').value=product?priceForLevel(product.purchasePrice,invoice.elements.priceLevel.value):'';
+    row.querySelector('.edit-price').value=product?invoicePriceQuote(store,invoice.dataset.order,product.sku,invoice.elements.priceLevel.value,invoice.elements.date?.value||'9999-12-31').price:'';
    }
    return;
   }
