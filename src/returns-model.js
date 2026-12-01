@@ -23,7 +23,7 @@ export function adjustedDocumentTotal(store,type,sourceId){
   return {original:doc.total,credits,net:doc.total-credits};
 }
 export function requestReturn(store,type,sourceId,input,role){
-  if((type==='customer'&&role!=='sales')||(type==='supplier'&&role!=='admin1'))throw Error('Retur pelanggan diajukan Sales; retur supplier oleh Admin 1.');
+  if(role!=='admin3')throw Error('Retur toko dan retur supplier diajukan melalui form Retur Admin 3.');
   const source=sourceDocument(store,type,sourceId);
   if(!validDate(input.date)||input.date<source.date)throw Error('Tanggal retur harus valid dan tidak mendahului dokumen asal.');
   if(!text(input.requestedBy)||text(input.requestedBy).length>120)throw Error('Isi nama pengaju (maksimal 120 karakter).');

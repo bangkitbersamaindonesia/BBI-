@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {returnWorkspace} from './return-workspace.mjs';
 import {draftInvoicePricing,invoicePriceQuote} from '../src/invoice-pricing.js';
 import {purchaseOrderForPrint,purchaseOrderHtml} from './purchase-order-print.mjs';
 import {syncLedger} from './ledger.mjs';
@@ -13,7 +14,7 @@ import {apAgingSummary} from '../src/ap-aging-model.js';
 import {averageDaysToPay} from '../src/average-pay-model.js';
 import {salesReport} from '../src/sales-report-model.js';
 import {documentBalance} from '../src/payments-model.js';
-const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/po-print.js',['po-print.js','text/javascript; charset=utf-8']],['/app.css',['app.css','text/css; charset=utf-8']]]);
+const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/po-print.js',['po-print.js','text/javascript; charset=utf-8']],['/returns.js',['returns.js','text/javascript; charset=utf-8']],['/app.css',['app.css','text/css; charset=utf-8']]]);
 export async function body(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>450000)throw failure('Unggahan / permintaan terlalu besar.',413);chunks.push(chunk);}try{return JSON.parse(Buffer.concat(chunks).toString());}catch{throw failure('Format permintaan tidak valid.');}}
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(encode(data));}
 function requireSession(db,req,access){const row=sessionFor(db,req.headers.cookie);if(!row||access&&row.email?.toLowerCase()!==access.email)throw failure('Silakan login kembali.',401);return row;}
@@ -72,6 +73,7 @@ export function createApp(db,config=configuration(),options={}){
    if(path.startsWith('/api/purchase-orders/')&&path.endsWith('/print')&&req.method==='GET'){
     const id=decodeURIComponent(path.slice('/api/purchase-orders/'.length,-'/print'.length));const {state}=readState(db);const po=purchaseOrderForPrint(state,id,user);appendAudit(db,user.id,'po.print',null,'',encode({id:po.id,savedAt:po.savedAt,authorizedAt:po.authorizedAt}));res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(purchaseOrderHtml(state,po));return;
    }
+   if(path==='/api/return-workspace'&&req.method==='GET'){send(res,200,returnWorkspace(readState(db).state,user,url.searchParams));return;}
    if(path==='/api/invoice-pricing'&&req.method==='GET'){
     if(!['admin2','superadmin'].includes(user.role))throw failure('Akses harga invoice ditolak.',403);
     const {state}=readState(db),order=state.orders.find(o=>o.id===url.searchParams.get('orderId'));if(!order)throw failure('SO tidak ditemukan.',404);

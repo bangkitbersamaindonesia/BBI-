@@ -7,7 +7,7 @@ export function returnPanel(type,doc,role){
   const records=store.returns.filter(r=>r.type===type&&r.sourceId===doc.id);
   const totals=adjustedDocumentTotal(store,type,doc.id);
   const received=type==='customer'||store.receipts.some(r=>r.poId===doc.poId);
-  const canRequest=received&&(type==='customer'?role==='sales':role==='admin1');
+  const canRequest=received&&(role==='admin3');
   const approver='Admin 1';
   const options=doc.lines.map((l,index)=>({line:l,index,remaining:received?returnablePcs(store,type,doc.id,index):0}));
   const key=`${type}-${doc.id}`;

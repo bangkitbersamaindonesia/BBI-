@@ -76,3 +76,9 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 
 - Sales SO immediately exposes an unposted customer invoice draft to Admin 2. Admin 2 can add/remove/change SKU, increase/decrease qty and edit integer rupiah prices. R/P/HK from saved bills remain initial prices, not forced overrides of Admin 2 corrections.
 - Explicit Admin 2 authorization and ready-to-ship confirmation are required before atomic invoice/Accounts Receivable posting. Deduct actual quantities from Gudang Lebak only, protecting stock reserved for other SOs. Reject the whole operation on insufficient free Lebak stock; never silently draw from Kediri/Besar or allow negative stock. Preserve the original SO and all previously posted invoice records.
+
+## Confirmed return-entry revision — 2026-12-01
+
+- Admin 3 submits customer and supplier returns in a standalone Retur workspace. Remove return-entry forms from Sales; Sales/Admin 1/Admin 2 cannot submit returns. Admin 1 retains physical verification and approval, with Super Admin oversight.
+- Party selection filters the source invoice/bill dropdown. Show every document SKU and original post-discount unit price. Require line checkboxes before enabling quantity edits and accept checked lines only. Bound quantities by unreturned entitlement including pending requests. Preserve original documents and post credits/movements only after approval.
+- Approved customer return value appears as **Barang retur** on invoice display and print/PDF, reducing the net invoice and Accounts Receivable with existing tax reversal rules. Supplier approval reduces stock and Accounts Payable.
