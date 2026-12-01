@@ -80,7 +80,7 @@ export function editPurchaseOrder(store,id,input,role){
  for(let i=0;i<lines.length;i++){lines[i].grossPrice=lines[i].price;lines[i].price=Number(discounted.lines[i].discountedPrice);lines[i].subtotal=Number(discounted.lines[i].discountedSubtotal);}
  total=Number(discounted.total);if(!Number.isSafeInteger(total))throw Error('Total PO melebihi batas aman.');
  const before={discountPercent:po.discountPercent,paymentTerms:po.paymentTerms,supplier:po.supplier,warehouseId:po.warehouseId,lines:structuredClone(po.lines),total:po.total};
- Object.assign(po,{supplier,warehouseId:input.warehouseId,lines,total,discountPercent,paymentTerms});
+ Object.assign(po,{supplier,warehouseId:input.warehouseId,lines,total,discountPercent,paymentTerms,savedAt:new Date().toISOString()});
  po.history.push({action:'Draft PO diubah Admin 1 sebelum otorisasi',before,after:{discountPercent,paymentTerms,supplier,warehouseId:po.warehouseId,lines:structuredClone(lines),total},at:new Date().toISOString()});return po;
 }
 export function purchaseOrderText(po){

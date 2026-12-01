@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {purchaseOrderForPrint,purchaseOrderHtml} from './purchase-order-print.mjs';
 import {syncLedger} from './ledger.mjs';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
@@ -11,7 +12,7 @@ import {apAgingSummary} from '../src/ap-aging-model.js';
 import {averageDaysToPay} from '../src/average-pay-model.js';
 import {salesReport} from '../src/sales-report-model.js';
 import {documentBalance} from '../src/payments-model.js';
-const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/app.css',['app.css','text/css; charset=utf-8']]]);
+const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/po-print.js',['po-print.js','text/javascript; charset=utf-8']],['/app.css',['app.css','text/css; charset=utf-8']]]);
 export async function body(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>450000)throw failure('Unggahan / permintaan terlalu besar.',413);chunks.push(chunk);}try{return JSON.parse(Buffer.concat(chunks).toString());}catch{throw failure('Format permintaan tidak valid.');}}
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(encode(data));}
 function requireSession(db,req,access){const row=sessionFor(db,req.headers.cookie);if(!row||access&&row.email?.toLowerCase()!==access.email)throw failure('Silakan login kembali.',401);return row;}
@@ -67,6 +68,9 @@ export function createApp(db,config=configuration(),options={}){
    if(req.method==='POST'&&req.headers['x-csrf-token']!==session.csrf)throw failure('Sesi formulir tidak valid. Muat ulang halaman.',403);
    if(path==='/api/logout'&&req.method==='POST'){db.prepare('DELETE FROM sessions WHERE token_hash=?').run(session.token_hash);appendAudit(db,user.id,'logout',null);res.setHeader('Set-Cookie',`bbi_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${config.production?'; Secure':''}`);send(res,200,{ok:true});return;}
    if(path==='/api/me'&&req.method==='GET'){send(res,200,{user,csrf:session.csrf,actions:Object.keys(permissions).filter(a=>permissions[a].includes(user.role)),production:config.production});return;}
+   if(path.startsWith('/api/purchase-orders/')&&path.endsWith('/print')&&req.method==='GET'){
+    const id=decodeURIComponent(path.slice('/api/purchase-orders/'.length,-'/print'.length));const {state}=readState(db);const po=purchaseOrderForPrint(state,id,user);appendAudit(db,user.id,'po.print',null,'',encode({id:po.id,savedAt:po.savedAt,authorizedAt:po.authorizedAt}));res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(purchaseOrderHtml(state,po));return;
+   }
    if(path==='/api/state'&&req.method==='GET'){
     const {revision,state}=readState(db);const users=db.prepare('SELECT id,name,role,active FROM users').all();state.users=users;
     const attachments=db.prepare('SELECT id,owner_type,owner_id,slot FROM attachments').all().filter(a=>canPhoto(state,user,a.owner_type,a.owner_id));

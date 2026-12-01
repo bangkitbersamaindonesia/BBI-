@@ -47,7 +47,7 @@ node server/start.mjs
 ## Alur yang sudah memakai server
 
 1. Sales memilih customer miliknya, membuat SO. Pemeriksaan dan reservasi stok mencakup tiga gudang. Draft PO hanya memuat kekurangan.
-2. Admin 1 memilih vendor, gudang, diskon, term of payment, mengedit dan mengotorisasi PO. PO stok langsung juga tersedia.
+2. Admin 1 membuka Sales Order untuk melihat SO terbaru serta stok bebas/alokasi Gudang Lebak, Kediri dan Besar ketika SO disimpan. Saat berpindah menu, data dimuat ulang dari server. Draft PO hanya memuat selisih kekurangan seluruh gudang. Admin 1 membuka Purchase Order, mengoreksi SKU/qty, memilih vendor/gudang/diskon/term of payment, lalu **Simpan**. Otorisasi terkunci sebelum draft disimpan atau ketika form edit terbuka. Setelah Save, buka kembali PO dan otorisasi. **Print / PDF PO** mengambil versi tersimpan dan terotorisasi dari server, lalu pilih Save as PDF dalam dialog cetak. PO stok langsung juga tersedia.
 3. Admin 1 mencocokkan draft bills dengan kiriman fisik; mengonfirmasi respons final. Barang yang kurang dicatat sebagai loss sales dan barang yang diterima menambah stok.
 4. Admin 2 menerbitkan invoice, memilih price level/diskon. Opsi A/B mengikuti SO. Penerbitan mengurangi stok.
 5. Retur customer diajukan Sales lalu disetujui Admin 1. Retur vendor oleh Admin 1. Persetujuan mengubah stok dan membuat credit yang mengurangi tagihan.

@@ -12,6 +12,7 @@ import {validateSku,UNITS} from '../src/sku-model.js';
 import {editProduct,deleteProduct} from '../src/product-management.js';
 import {selectNewArrival} from '../src/new-arrivals-model.js';
 import {financialReport} from '../src/financial-reports-model.js';
+import {purchaseOrderSaved} from './purchase-order-print.mjs';
 import {failure} from './security.mjs';
 export const permissions={
  'customer.save':['sales','admin1','admin2','admin3','superadmin'],
@@ -63,7 +64,7 @@ export function applyCommand(state,user,action,input){
   result=action==='po.create'?createStockPurchaseOrder(state,input,'admin1'):editPurchaseOrder(state,input.id,input,'admin1');break;
  }
  case 'po.approve':{
-  const po=state.purchaseOrders.find(p=>p.id===input.id);if(!state.vendors.some(v=>v.name===po?.supplier&&v.active!==false)||!po?.paymentTerms||!po.lines.length)throw failure('Lengkapi vendor, barang dan term of payment sebelum otorisasi.');
+  const po=state.purchaseOrders.find(p=>p.id===input.id);if(!purchaseOrderSaved(po))throw failure('Klik Simpan pada draft PO sebelum otorisasi.',409);if(!state.vendors.some(v=>v.name===po?.supplier&&v.active!==false)||!po?.paymentTerms||!po.lines.length)throw failure('Lengkapi vendor, barang dan term of payment sebelum otorisasi.');
   result=readyPurchaseOrder(state,input.id,'admin1');break;
  }
  case 'bill.finalize':result=finalizeBillDraft(state,input.id,input,'admin1');break;
