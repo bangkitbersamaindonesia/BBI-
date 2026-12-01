@@ -1,8 +1,9 @@
 import {failure} from './security.mjs';
 import {returnablePcs} from '../src/returns-model.js';
 export function returnWorkspace(state,user,query){
- if(!['admin3','admin1','superadmin'].includes(user.role))throw failure('Form retur hanya dapat diakses Admin 3; persetujuan oleh Admin 1.',403);
+ if(!['admin3','admin1','superadmin'].includes(user.role))throw failure('Form retur toko untuk Admin 3; retur supplier untuk Admin 1.',403);
  const type=query.get('type');if(!['customer','supplier'].includes(type))throw failure('Pilih Retur Toko atau Retur Supplier.');
+ if(type==='supplier'&&!['admin1','superadmin'].includes(user.role))throw failure('Retur supplier hanya dapat diakses Admin 1.',403);
  const partyField=type==='customer'?'customer':'supplier',docs=type==='customer'?state.invoices:state.bills;
  const mode=query.get('mode')??'parties';
  if(mode==='parties')return {names:[...new Set(docs.map(d=>d[partyField]))].sort((a,b)=>a.localeCompare(b,'id'))};

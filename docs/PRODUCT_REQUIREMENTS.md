@@ -82,3 +82,10 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Admin 3 submits customer and supplier returns in a standalone Retur workspace. Remove return-entry forms from Sales; Sales/Admin 1/Admin 2 cannot submit returns. Admin 1 retains physical verification and approval, with Super Admin oversight.
 - Party selection filters the source invoice/bill dropdown. Show every document SKU and original post-discount unit price. Require line checkboxes before enabling quantity edits and accept checked lines only. Bound quantities by unreturned entitlement including pending requests. Preserve original documents and post credits/movements only after approval.
 - Approved customer return value appears as **Barang retur** on invoice display and print/PDF, reducing the net invoice and Accounts Receivable with existing tax reversal rules. Supplier approval reduces stock and Accounts Payable.
+
+## Supplier-return access correction — 2026-12-01 (supersedes return-entry roles above)
+
+- Admin 3 submits customer returns only. Admin 1 submits supplier returns only, with Super Admin oversight. Admin 3 must not access supplier-return party lists, bills/lines, creation commands or supplier return history.
+- Admin 1 selects supplier, then a filtered source invoice/bill. Display all source SKU lines with original discounted purchase prices; check a SKU before enabling quantity correction, bounded by unreturned entitlement.
+- After explicit confirmation that goods were returned and the supplier agreed to reduce the bill, Admin 1 saves and approves the supplier return in one atomic operation. Stock and Accounts Payable decrease once. Invalid submissions cannot leave partial requests, movements or credits.
+- Bills display and print/PDF show **Barang retur**, net bill value, adjusted PPN and remaining payable. Original posted bills and journals remain unchanged; append return credit records. Customer return approval by Admin 1 remains unchanged.

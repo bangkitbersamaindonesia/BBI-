@@ -21,7 +21,7 @@ export const permissions={
  'so.create':['sales','superadmin'],'so.edit':['sales','superadmin'],'so.delete':['sales','superadmin'],
  'po.create':['admin1','superadmin'],'po.edit':['admin1','superadmin'],'po.approve':['admin1','superadmin'],
  'bill.finalize':['admin2','superadmin'],'invoice.issue':['admin2','superadmin'],
- 'return.request':['admin3','superadmin'],'return.decide':['admin1','superadmin'],
+ 'return.request':['admin1','admin3','superadmin'],'return.decide':['admin1','superadmin'],
  'payment.record':['admin2','superadmin'],'check.create':['admin3','superadmin']
 };
 function permit(user,action){if(!permissions[action]?.includes(user.role))throw failure('Anda tidak memiliki akses untuk tindakan ini.',403);}
@@ -74,9 +74,12 @@ export function applyCommand(state,user,action,input){
  }
  case 'return.request':{
   if(!['customer','supplier'].includes(input.type))throw failure('Jenis retur tidak valid.');
+  const requiredRole=input.type==='customer'?'admin3':'admin1';if(user.role!=='superadmin'&&user.role!==requiredRole)throw failure(input.type==='supplier'?'Retur supplier hanya untuk Admin 1.':'Retur toko hanya untuk Admin 3.',403);
+  if(input.type==='supplier'&&(input.approveNow!==true||input.physicalConfirmed!==true))throw failure('Konfirmasikan barang telah dikembalikan dan pengurangan bills disepakati supplier sebelum menyimpan retur.');
   const doc=(input.type==='customer'?state.invoices:state.bills).find(d=>d.id===input.id);if(!doc||doc[input.type==='customer'?'customer':'supplier']!==input.party)throw failure('Dokumen tidak sesuai toko / supplier yang dipilih.',409);
   if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>l.selected!==true))throw failure('Centang SKU yang akan diretur sebelum mengisi qty.');
-  result=requestReturn(state,input.type,input.id,{...input,requestedBy:user.name},'admin3');break;
+  result=requestReturn(state,input.type,input.id,{...input,requestedBy:user.name},requiredRole);
+  if(input.type==='supplier'){result=decideReturn(state,result.id,{decision:'approve',physicalConfirmed:true,note:input.reason},'admin1');result.approvedBy=user.name;const credit=state.credits.find(c=>c.id===result.creditId);credit.approvedBy=user.name;}break;
  }
  case 'return.decide':result=decideReturn(state,input.id,input,'admin1');break;
  case 'payment.record':result=recordPayment(state,input.type,input.id,input,'admin2');break;
@@ -92,9 +95,10 @@ export function validateState(state){
  if(financialReport(state,'0001-01-01','9999-12-31').difference!==0n)throw failure('Transaksi ditolak karena neraca tidak seimbang.');
 }
 function invoiceSettlement(state,i){const b=documentBalance(state,'customer',i.id);const returnTotal=state.credits.filter(c=>c.type==='customer'&&c.sourceId===i.id).reduce((s,c)=>s+BigInt(c.total),0n);return {...i,returnTotal:returnTotal.toString(),netTotal:(BigInt(i.total)-returnTotal).toString(),amountDueAfterReturns:b.due.toString(),remaining:b.remaining.toString(),status:b.status};}
+function billSettlement(state,bill){const b=documentBalance(state,'supplier',bill.id);const returnTotal=state.credits.filter(c=>c.type==='supplier'&&c.sourceId===bill.id).reduce((s,c)=>s+BigInt(c.total),0n);return {...bill,returnTotal:returnTotal.toString(),netTotal:(BigInt(bill.total)-returnTotal).toString(),amountDueAfterReturns:b.due.toString(),remaining:b.remaining.toString(),status:b.status};}
 function safeInvoice(i){return {returnTotal:i.returnTotal,netTotal:i.netTotal,amountDueAfterReturns:i.amountDueAfterReturns,remaining:i.remaining,id:i.id,orderId:i.orderId,customer:i.customer,date:i.date,dueDate:i.dueDate,total:i.total,amountDue:i.amountDue,ppn:i.ppn,letterhead:i.letterhead,status:i.status,warehouseId:i.warehouseId,authorizedBy:i.authorizedBy,authorizedAt:i.authorizedAt,discountPercent:i.discountPercent,lines:i.lines.map(l=>({sku:l.sku,name:l.name,quantityPcs:l.quantityPcs,price:l.price,grossPrice:l.grossPrice,subtotal:l.subtotal}))};}
 export function projectState(state,user){
- const result=structuredClone(state);delete result.users;result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));
+ const result=structuredClone(state);delete result.users;result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
  if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>po.status==='Siap dikirim'&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
  if(user.role==='superadmin')return result;
  // Accounting chart is only sent as operational bank/expense selectors to admins.
@@ -106,7 +110,7 @@ export function projectState(state,user){
    customers:state.customers.filter(c=>c.salesperson===user.name).map(({documentPhotos,...c})=>c),orders,invoices,
    returns:state.returns.filter(r=>r.type==='customer'&&invoiceIds.has(r.sourceId)),payments:state.payments.filter(p=>p.type==='customer'&&invoiceIds.has(p.sourceId)).map(({accountId,...p})=>p),credits:state.credits.filter(c=>c.type==='customer'&&invoiceIds.has(c.sourceId)).map(({costReversal,lines,...c})=>c)};
  }
- if(user.role==='admin3')return {returns:state.returns,products:state.products,customers:state.customers,checks:state.checks,accounts:result.accounts,balances:state.balances,newArrivalSkus:state.newArrivalSkus};
+ if(user.role==='admin3')return {returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,checks:state.checks,accounts:result.accounts,balances:state.balances,newArrivalSkus:state.newArrivalSkus};
  delete result.financialOpenings;delete result.costPools;
  return result;
 }
