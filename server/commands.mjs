@@ -14,6 +14,7 @@ import {selectNewArrival} from '../src/new-arrivals-model.js';
 import {financialReport} from '../src/financial-reports-model.js';
 import {purchaseOrderSaved} from './purchase-order-print.mjs';
 import {failure} from './security.mjs';
+import {payPpn,ppnPaymentPosition} from './ppn-payments.mjs';
 import {assertCustomerCreditClear} from './customer-credit.mjs';
 export const permissions={
  'customer.save':['sales','admin1','admin2','admin3','superadmin'],
@@ -23,7 +24,7 @@ export const permissions={
  'po.create':['admin1','superadmin'],'po.edit':['admin1','superadmin'],'po.approve':['admin1','superadmin'],
  'bill.finalize':['admin2','superadmin'],'invoice.issue':['admin2','superadmin'],
  'return.request':['admin1','admin3','superadmin'],'return.decide':['admin1','superadmin'],
- 'payment.record':['admin2','superadmin'],'check.create':['admin3','superadmin']
+ 'ppn.pay':['admin2','superadmin'],'payment.record':['admin2','superadmin'],'check.create':['admin3','superadmin']
 };
 function permit(user,action){if(!permissions[action]?.includes(user.role))throw failure('Anda tidak memiliki akses untuk tindakan ini.',403);}
 export function applyCommand(state,user,action,input){
@@ -86,6 +87,7 @@ export function applyCommand(state,user,action,input){
  }
  case 'return.decide':result=decideReturn(state,input.id,input,'admin1');break;
  case 'payment.record':result=recordPayment(state,input.type,input.id,input,'admin2');break;
+ case 'ppn.pay':result=payPpn(state,input,user);break;
  case 'check.create':result=createCheck(state,input,'admin3');break;
  default:throw failure('Tindakan tidak dikenal.',404);
  }
@@ -103,6 +105,7 @@ function safeInvoice(i){return {returnTotal:i.returnTotal,netTotal:i.netTotal,am
 export function projectState(state,user){
  const result=structuredClone(state);delete result.users;result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
  if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>po.status==='Siap dikirim'&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
+ if(['admin2','superadmin'].includes(user.role))result.ppnPosition=ppnPaymentPosition(state);
  if(user.role==='superadmin')return result;
  // Accounting chart is only sent as operational bank/expense selectors to admins.
  result.accounts=result.accounts.filter(a=>['cash_bank','expense'].includes(a.group)||a.id==='PPN-OUT');

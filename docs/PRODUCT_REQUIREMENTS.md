@@ -143,3 +143,9 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Lama pelunasan = tanggal pelunasan tersebut dikurangi tanggal invoice. Invoice ini masuk jumlah invoice lunas dan rata-rata per customer serta keseluruhan.
 - Laporan menampilkan tanggal Paid Date beserta penanda Lunas · Write-off. Catatan akuntansi dan nominal uang diterima tetap terpisah dari biaya write-off; jurnal lama tidak diubah.
 - Laporan historis sebelum tanggal write-off tetap menunjukkan belum lunas, kecuali sebelumnya telah dilunasi pembayaran. Write-off sebagian yang belum menutup saldo belum dihitung lunas.
+
+## Pembayaran kurang bayar PPN — Admin 2
+- Halaman operasional Kurang Bayar PPN hanya Admin 2 / Admin Super: posisi PPN Masukan, PPN Keluaran, total setoran, sisa kurang bayar dan riwayat. Laporan/Accounting tetap khusus Admin Super.
+- Bayar PPN: tanggal setoran, akun bank aktif, rupiah bulat positif, referensi/NTPN unik dan catatan. Maksimal setoran sebesar kurang bayar pada tanggal transaksi; tanggal tidak boleh di masa depan.
+- Memakai jurnal setoran PPN yang sudah ada: debit PPN-OUT, kredit bank. Saldo PPN negatif bertambah menuju nol, hutang PPN berkurang dan bank berkurang. Total setoran PPN bertambah. Tidak menggandakan beban tax expense atau laba.
+- Transaksi dicatat sebagai check setoran PPN dengan aktor Admin 2 sebenarnya, audit dan idempotensi server; stok dan jurnal lama tetap.

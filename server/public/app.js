@@ -13,7 +13,7 @@ async function boot(){try{me=await api('/api/me');await refresh();page=me.user.r
 async function refresh(){snapshot=await api('/api/state');}
 const state=()=>snapshot.state;
 const allowed=action=>me.actions.includes(action);
-function shell(){document.body.classList.toggle('mobile',me.user.role==='sales');document.querySelector('#identity').textContent=me.user.name+' · '+me.user.role;document.querySelector('#logout').hidden=false;const pages=me.user.role==='sales'?['SKU Center','Sales Order','Customer Center']:me.user.role==='admin3'?['SKU Center','Customer Center','Retur','Write Checks']:['Sales Order','Customer Center','Vendor Center','SKU Center','Purchase Order','Bills','Invoice','Retur','Payments'];if(me.user.role==='superadmin')pages.unshift('Dashboard');if(me.user.role==='superadmin')pages.push('Reports','Users','Audit');app.innerHTML='<nav>'+pages.filter(p=>p!=='Invoice'||allowed('invoice.issue')).map(p=>'<button data-page="'+esc(p)+'">'+esc(p)+'</button>').join('')+'</nav><div id="workspace"></div>';app.querySelectorAll('[data-page]').forEach(b=>b.onclick=async()=>{try{await refresh();page=b.dataset.page;pending=null;render();}catch(error){notice(error.message);}});render();}
+function shell(){document.body.classList.toggle('mobile',me.user.role==='sales');document.querySelector('#identity').textContent=me.user.name+' · '+me.user.role;document.querySelector('#logout').hidden=false;const pages=me.user.role==='sales'?['SKU Center','Sales Order','Customer Center']:me.user.role==='admin3'?['SKU Center','Customer Center','Retur','Write Checks']:['Sales Order','Customer Center','Vendor Center','SKU Center','Purchase Order','Bills','Invoice','Retur','Payments'];if(allowed('ppn.pay'))pages.push('Kurang Bayar PPN');if(me.user.role==='superadmin')pages.unshift('Dashboard');if(me.user.role==='superadmin')pages.push('Reports','Users','Audit');app.innerHTML='<nav>'+pages.filter(p=>p!=='Invoice'||allowed('invoice.issue')).map(p=>'<button data-page="'+esc(p)+'">'+esc(p)+'</button>').join('')+'</nav><div id="workspace"></div>';app.querySelectorAll('[data-page]').forEach(b=>b.onclick=async()=>{try{await refresh();page=b.dataset.page;pending=null;render();}catch(error){notice(error.message);}});render();}
 document.querySelector('#logout').onclick=async()=>{try{await api('/api/logout','POST',{});me=null;history.replaceState(null,'','/');login();}catch(e){notice(e.message);}};
 const work=()=>app.querySelector('#workspace');
 function table(headers,rows){return '<div class="scroll"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';}
@@ -42,6 +42,7 @@ function customerForm(customer){form(customer?'Edit customer':'Customer baru',[f
 function vendorForm(vendor){form(vendor?'Edit vendor':'Vendor baru',[field('name','Nama vendor'),field('terms','Term of payment','select',terms),field('mobile','Telepon'),field('contact','Nama kontak'),field('address','Alamat','textarea'),field('notes','Catatan','textarea')],input=>command('vendor.save',{...input,originalName:vendor?.name}),{data:vendor});}
 function productForm(product){form(product?'Edit SKU':'SKU baru',[field('sku','Kode SKU'),field('name','Nama barang'),field('size','Size'),field('color','Warna'),field('purchasePrice','Harga beli / pcs','number'),field('sellingPrice','Harga jual / pcs','number'),field('unit','Satuan','select',['pcs','lusin','kodi','gros']),field('notes','Keterangan','textarea')],input=>command('product.save',{...input,originalSku:product?.sku}),{data:product});}
 function render(){
+ if(page==='Kurang Bayar PPN'&&!allowed('ppn.pay')){heading('Akses ditolak');return;}
  if(['Reports','Sales Report'].includes(page)&&me.user.role!=='superadmin'){heading('Akses ditolak');return;}
  if(page==='Invoice'&&!allowed('invoice.issue')){heading('Akses ditolak');work().insertAdjacentHTML('beforeend','<p>Halaman Invoice hanya untuk Admin 2 dan Admin Super.</p>');return;}
  const actions=heading(page);
@@ -66,6 +67,7 @@ function render(){
   if(allowed('invoice.issue'))for(const order of state().orders.filter(o=>!state().invoices.some(i=>i.orderId===o.id)))button('Draft '+order.id,()=>invoiceForm(order),actions);
   docs('invoices','customer',doc=>{detail(doc);work().insertAdjacentHTML('beforeend','<p class="muted">Diotorisasi: '+esc(doc.authorizedBy??doc.issuedBy)+' · Gudang pengeluaran: '+esc(warehouses.find(w=>w.value===doc.warehouseId)?.label??doc.warehouseId??'Riwayat sebelumnya')+' · Barang retur: − '+money(doc.returnTotal??0)+' · Jumlah setelah retur: '+money(doc.amountDueAfterReturns??doc.amountDue??doc.total)+' · Sisa piutang: '+money(doc.remaining??doc.amountDue??doc.total)+'</p>');button('Cetak / PDF',()=>printDocument(doc,true));if(allowed('payment.record')){const pay=button('Bayar',()=>invoicePaymentForm(doc));pay.disabled=BigInt(doc.remaining??0)===0n;} });return;
  }
+ if(page==='Kurang Bayar PPN'){ppnPaymentPage();return;}
  if(page==='Payments'){
   for(const type of ['customer','supplier'])for(const doc of state()[type==='customer'?'invoices':'bills']??[])button((type==='customer'?'Terima pembayaran ':'Bayar bills ')+doc.id,()=>form('Pembayaran '+doc.id,[field('date','Tanggal','date'),field('amount','Nominal pembayaran (Rp)','number'),field('accountId','Akun bank','select',options(state().accounts.filter(a=>a.group==='cash_bank'&&a.active),'id','name')),field('reference','Referensi pembayaran unik'),field('writeOff','Write-off sisa tagihan?','select',[{value:'false',label:'Tidak'},{value:'true',label:'Ya'}]),field('reason','Alasan write-off','textarea')],input=>command('payment.record',{...input,type,id:doc.id,writeOff:input.writeOff==='true'})),actions);
   work().insertAdjacentHTML('beforeend',table(['Referensi','Dokumen','Tanggal','Nominal','Bank'],(state().payments??[]).map(p=>[esc(p.reference),esc(p.sourceId),esc(p.date),money(p.amount),esc(p.accountId)])));return;
@@ -153,4 +155,19 @@ function invoicePaymentForm(doc,type='customer'){
   choices.querySelector('.payment-outcome').textContent=writeOff?(supplier?'Sisa utang dihapus sebagai Write Off Supplier, menambah laba. Bank hanya berkurang sebesar pembayaran.':'Sisa dicatat sebagai biaya Write Off dan invoice diselesaikan.'):'Sisa tetap tercatat sebagai '+residualLabel+' '+(supplier?'kepada supplier.':'customer.');
  };
  amount.oninput=update;choices.onchange=update;update();
+}
+
+function ppnPaymentPage(){
+ const p=state().ppnPosition;if(!p)return;
+ work().insertAdjacentHTML('beforeend','<p>Posisi PPN per '+esc(p.asOf)+'</p><div class="tiles">'+[['PPN Masukan',p.input],['PPN Keluaran (sebelum setoran)',p.output],['Total Setoran PPN',p.paid],['Kurang Bayar PPN',p.payable]].map(([label,value])=>'<div class="tile">'+esc(label)+'<strong>'+money(value)+'</strong></div>').join('')+'</div><p>Saldo akun PPN: <strong>'+money(p.net)+'</strong>. Setoran menaikkan saldo PPN menuju nol dan mengurangi saldo bank.</p>');
+ if(BigInt(p.payable)>0n)button('Bayar PPN',()=>{
+  work().querySelector('[data-ppn-payment]')?.remove();
+  const editor=form('Pembayaran Kurang Bayar PPN',[field('date','Tanggal setoran','date'),field('bankAccountId','Akun bank pembayaran','select',p.banks.map(b=>({value:b.id,label:b.name}))),field('amount','Jumlah pembayaran (Rp)','number'),field('reference','Referensi / NTPN unik'),field('notes','Catatan','textarea')],input=>command('ppn.pay',input),{submitLabel:'Simpan Pembayaran PPN'});
+  editor.dataset.ppnPayment='true';editor.querySelector('[name=reference]').required=true;
+  const amount=editor.querySelector('[name=amount]');amount.required=true;amount.min='1';amount.max=String(p.payable);
+  const date=editor.querySelector('[name=date]');date.required=true;date.max=today();
+  const balance=document.createElement('p');editor.querySelector('.actions').before(balance);
+  const update=()=>{const bank=p.banks.find(b=>b.id===editor.querySelector('[name=bankAccountId]').value);balance.textContent='Saldo bank tercatat per '+p.asOf+': '+money(bank?.balance??0)+' · Maksimum setoran saat ini: '+money(p.payable);};editor.querySelector('[name=bankAccountId]').onchange=update;update();
+ });else work().insertAdjacentHTML('beforeend','<p>Tidak ada kurang bayar PPN yang perlu disetor.</p>');
+ work().insertAdjacentHTML('beforeend','<h2>Riwayat Setoran PPN</h2>'+table(['Tanggal','Referensi / NTPN','Bank','Jumlah','Dicatat oleh'],p.history.map(c=>[esc(c.date),esc(c.reference),esc(p.banks.find(b=>b.id===c.bankAccountId)?.name??c.bankAccountId),money(c.amount),esc(c.createdBy)])));
 }

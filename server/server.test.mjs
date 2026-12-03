@@ -266,3 +266,22 @@ test('Average Days to Pay report returns current-year grouped invoice details an
  const f=await fixture();t.after(()=>f.db.close());const h=await f.login('super');const r=await request(f.app,'/api/report?kind=average-pay&start=2026-12-03&end=2026-12-03',{headers:h});assert.equal(r.status,200);assert.equal(r.body.kind,'average-pay');assert.equal(r.body.year,2026);assert.equal(r.body.start,'2026-01-01');assert.equal(r.body.totalAmount,'0');assert.equal(r.body.averageDays,null);assert(Array.isArray(r.body.rows));
  assert.equal((await request(f.app,'/api/report?kind=average-pay',{headers:await f.login('admin2')})).status,403);assert.equal((await request(f.app,'/average-pay-report.js')).status,200);
 });
+
+test('Admin 2 PPN payment reduces bank and payable, increases signed PPN and records one balanced journal',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const sales=await f.login('doni'),a2=await f.login('admin2');
+ const run=async(h,a,i,extra={})=>{const r=await f.command(h,a,i,extra);assert.equal(r.status,200,encode(r.body));};
+ await run(sales,'so.create',{customer:'Toko Demo Lebak',deliveryDate:'2026-12-03',letterhead:'A',lines:[{sku:'OXF-BLK-XL',qty:1}]});
+ await run(a2,'invoice.issue',{id:readState(f.db).state.orders[0].id,date:'2020-01-01',priceLevel:'R',discountPercent:'0',final:true,authorized:true,lines:[{sku:'OXF-BLK-XL',quantityPcs:1,price:100000}]});
+ const s=readState(f.db).state,bank=s.accounts.find(a=>a.group==='cash_bank'&&a.active).id;
+ await run(a2,'payment.record',{type:'customer',id:s.invoices[0].id,date:'2020-01-02',amount:'111000',accountId:bank,reference:'PPN-BANK-FUND'});
+ const position=async()=>(await request(f.app,'/api/state',{headers:a2})).body.state.ppnPosition;
+ let p=await position();assert.equal(p.payable,'11000');assert.equal(p.net,'-11000');assert.equal(p.banks.find(b=>b.id===bank).balance,'111000');
+ const input={date:'2020-01-03',bankAccountId:bank,amount:'4000',reference:'PPN-PAY-1',notes:'Setoran parsial'};
+ for(const username of ['admin1','admin3','doni']){const h=await f.login(username);assert.equal((await f.command(h,'ppn.pay',input)).status,403);assert.equal((await request(f.app,'/api/state',{headers:h})).body.state.ppnPosition,undefined);}
+ const before=encode(readState(f.db));for(const bad of [{...input,amount:'11001'},{...input,amount:'0'},{...input,amount:'1.5'},{...input,bankAccountId:'EXP-TAX'},{...input,date:'2019-12-31'},{...input,date:'9999-12-31'},{...input,reference:''}])assert.notEqual((await f.command(a2,'ppn.pay',bad)).status,200);assert.equal(encode(readState(f.db)),before);
+ const once={requestId:'ppn-admin2-pay-once-123456',revision:readState(f.db).revision};await run(a2,'ppn.pay',input,once);await run(a2,'ppn.pay',input,once);
+ p=await position();assert.equal(p.payable,'7000');assert.equal(p.net,'-7000');assert.equal(p.paid,'4000');assert.equal(p.banks.find(b=>b.id===bank).balance,'107000');assert.equal(p.history.length,1);assert.equal(p.history[0].createdBy,'Admin 2');assert.equal(p.history[0].expenseAccountId,'PPN-OUT');
+ const lines=JSON.parse(f.db.prepare('SELECT body FROM journals WHERE source=?').get(p.history[0].id).body);assert(lines.some(l=>l.account==='vat:PPN-OUT'&&l.debit==='4000'));assert(lines.some(l=>l.account==='bank:'+bank&&l.credit==='4000'));assert(!lines.some(l=>l.account.startsWith('expense:')));
+ assert.notEqual((await f.command(a2,'ppn.pay',input)).status,200);await run(a2,'ppn.pay',{...input,amount:'7000',reference:'PPN-PAY-2'});p=await position();assert.equal(p.payable,'0');assert.equal(p.net,'0');assert.equal(p.paid,'11000');assert.equal(p.banks.find(b=>b.id===bank).balance,'100000');assert.notEqual((await f.command(a2,'ppn.pay',{...input,amount:'1',reference:'NO-PPN'})).status,200);
+ const {financialReport}=await import('../src/financial-reports-model.js');const r=financialReport(readState(f.db).state,'0001-01-01','9999-12-31');assert.equal(r.difference,0n);assert.equal(r.expenses,0n);assert.equal(r.netProfit,15000n);verifyAudit(f.db);
+});
