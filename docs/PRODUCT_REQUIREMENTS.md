@@ -99,3 +99,9 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 ## Akses halaman Invoice
 - Halaman Invoice (daftar, draft, detail, penerbitan dan cetak/PDF) hanya untuk Admin 2 dan Admin Super. Admin 1 tidak menerima daftar invoice lengkap dari API state.
 - Data terbatas untuk proses retur toko dan otorisasi retur tetap tersedia lewat form retur sesuai perannya. Laporan penjualan Sales tetap terbatas pada Sales yang bersangkutan.
+
+## Pembayaran dari detail Invoice
+- Admin 2 / Admin Super dapat membuka Invoice lalu klik Bayar di sebelah Cetak / PDF. Form menampilkan customer, sisa tagihan, tanggal, akun bank, referensi unik dan jumlah pembayaran.
+- Pembayaran penuh atas sisa tagihan menandai invoice LUNAS. Untuk pembayaran kurang dari sisa, wajib memilih radio Write-off atau Catat sebagai piutang.
+- Write-off memerlukan alasan, menghapus sisa piutang dan membukukan biaya Write Off (pengurang laba); status SELESAI · WRITE-OFF membedakannya dari pembayaran penuh. Pilihan piutang mempertahankan sisa untuk ditagih. Bank hanya bertambah sebesar uang yang diterima.
+- Akun EXP-BAD-DEBT sebelumnya bernama toko tidak bayar ditampilkan sebagai Write Off melalui migrasi versi 3 dengan audit, mempertahankan identitas akun dan jurnal lama. Tidak membuat biaya ganda.

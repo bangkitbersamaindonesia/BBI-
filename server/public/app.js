@@ -61,7 +61,7 @@ function render(){
  }
  if(page==='Invoice'){
   if(allowed('invoice.issue'))for(const order of state().orders.filter(o=>!state().invoices.some(i=>i.orderId===o.id)))button('Draft '+order.id,()=>invoiceForm(order),actions);
-  docs('invoices','customer',doc=>{detail(doc);work().insertAdjacentHTML('beforeend','<p class="muted">Diotorisasi: '+esc(doc.authorizedBy??doc.issuedBy)+' · Gudang pengeluaran: '+esc(warehouses.find(w=>w.value===doc.warehouseId)?.label??doc.warehouseId??'Riwayat sebelumnya')+' · Barang retur: − '+money(doc.returnTotal??0)+' · Jumlah setelah retur: '+money(doc.amountDueAfterReturns??doc.amountDue??doc.total)+' · Sisa piutang: '+money(doc.remaining??doc.amountDue??doc.total)+'</p>');button('Cetak / PDF',()=>printDocument(doc,true));});return;
+  docs('invoices','customer',doc=>{detail(doc);work().insertAdjacentHTML('beforeend','<p class="muted">Diotorisasi: '+esc(doc.authorizedBy??doc.issuedBy)+' · Gudang pengeluaran: '+esc(warehouses.find(w=>w.value===doc.warehouseId)?.label??doc.warehouseId??'Riwayat sebelumnya')+' · Barang retur: − '+money(doc.returnTotal??0)+' · Jumlah setelah retur: '+money(doc.amountDueAfterReturns??doc.amountDue??doc.total)+' · Sisa piutang: '+money(doc.remaining??doc.amountDue??doc.total)+'</p>');button('Cetak / PDF',()=>printDocument(doc,true));if(allowed('payment.record')){const pay=button('Bayar',()=>invoicePaymentForm(doc));pay.disabled=BigInt(doc.remaining??0)===0n;} });return;
  }
  if(page==='Payments'){
   for(const type of ['customer','supplier'])for(const doc of state()[type==='customer'?'invoices':'bills']??[])button((type==='customer'?'Terima pembayaran ':'Bayar bills ')+doc.id,()=>form('Pembayaran '+doc.id,[field('date','Tanggal','date'),field('amount','Nominal pembayaran (Rp)','number'),field('accountId','Akun bank','select',options(state().accounts.filter(a=>a.group==='cash_bank'&&a.active),'id','name')),field('reference','Referensi pembayaran unik'),field('writeOff','Write-off sisa tagihan?','select',[{value:'false',label:'Tidak'},{value:'true',label:'Ya'}]),field('reason','Alasan write-off','textarea')],input=>command('payment.record',{...input,type,id:doc.id,writeOff:input.writeOff==='true'})),actions);
@@ -102,4 +102,32 @@ function printSupplierBill(doc){
  const original=BigInt(doc.total),returned=BigInt(doc.returnTotal??0),net=original-returned,due=BigInt(doc.amountDueAfterReturns??doc.amountDue??doc.total),remaining=BigInt(doc.remaining??due);
  const paper=document.createElement('section');paper.innerHTML='<h1>BBI · Bills Supplier</h1><h2>'+esc(doc.id)+'</h2><p>Supplier: '+esc(doc.supplier)+'<br>No. invoice / bills supplier: '+esc(doc.reference)+'<br>Tanggal: '+esc(doc.date)+'</p>'+table(['SKU','Nama barang','Qty pcs','Harga / pcs','Sub total'],doc.lines.map(l=>[esc(l.sku),esc(l.name??state().products.find(p=>p.sku===l.sku)?.name),esc(l.quantityPcs),money(l.price),money(l.subtotal)]))+'<p>Sub total barang: '+money(original)+'</p><p>Barang retur: − '+money(returned)+'</p><p>Sub total setelah retur: '+money(net)+'</p><p>PPN setelah retur: '+money(due-net)+'</p><h2>Jumlah yang harus dibayar: '+money(due)+'</h2><p>Sisa hutang: '+money(remaining)+'</p>';
  const workspace=work();workspace.hidden=true;app.append(paper);window.print();paper.remove();workspace.hidden=false;
+}
+
+function invoicePaymentForm(doc){
+ work().querySelector('[data-invoice-payment]')?.remove();
+ const due=BigInt(doc.remaining??0);if(due<=0n){notice('Invoice sudah diselesaikan.');return;}
+ const editor=form('Bayar Invoice '+doc.id,[field('date','Tanggal pembayaran','date'),field('amount','Jumlah pembayaran (Rp)','number'),field('accountId','Akun bank penerima','select',options(state().accounts.filter(a=>a.group==='cash_bank'&&a.active),'id','name')),field('reference','Referensi pembayaran unik')],async input=>{
+  const amount=BigInt(input.amount);const choice=editor.querySelector('input[name=residual]:checked')?.value;
+  if(amount<due&&!choice)throw Error('Pilih Write-off atau Catat sebagai piutang.');
+  const writeOff=amount<due&&choice==='writeoff';
+  await command('payment.record',{...input,type:'customer',id:doc.id,writeOff,reason:writeOff?editor.querySelector('[name=writeOffReason]').value:''});
+ },{submitLabel:'Simpan Pembayaran'});
+ editor.dataset.invoicePayment='true';
+ editor.querySelector('h2').insertAdjacentHTML('afterend','<p>Customer: '+esc(doc.customer)+' · Sisa tagihan: <strong>'+money(due)+'</strong></p>');
+ const amount=editor.querySelector('[name=amount]');amount.required=true;amount.max=due.toString();
+ editor.querySelector('[name=reference]').required=true;
+ const choices=document.createElement('fieldset');choices.hidden=true;choices.innerHTML='<legend>Sisa tagihan: <strong class="residual-total"></strong></legend><label><input type="radio" name="residual" value="writeoff"> Write-off · hapus sisa tagihan dan catat sebagai biaya Write Off</label><label><input type="radio" name="residual" value="receivable"> Catat sebagai piutang · sisa tetap menjadi tagihan toko</label><label class="writeoff-reason" hidden>Alasan write-off<textarea name="writeOffReason" maxlength="500"></textarea></label><p class="payment-outcome" role="status"></p>';
+ editor.querySelector('.actions').before(choices);
+ const update=()=>{
+  const valid=/^\d+$/.test(amount.value);const n=valid?BigInt(amount.value):null;
+  const partial=n!==null&&n<due;choices.hidden=!partial;
+  for(const radio of choices.querySelectorAll('[name=residual]')){radio.required=partial;radio.disabled=!partial;}
+  choices.querySelector('.residual-total').textContent=partial?money(due-n):'';
+  const writeOff=partial&&choices.querySelector('[name=residual]:checked')?.value==='writeoff';
+  choices.querySelector('.writeoff-reason').hidden=!writeOff;choices.querySelector('.writeoff-reason').style.display=writeOff?'':'none';
+  const reason=choices.querySelector('textarea');reason.required=writeOff;reason.disabled=!writeOff;
+  choices.querySelector('.payment-outcome').textContent=writeOff?'Sisa dicatat sebagai biaya Write Off dan invoice diselesaikan.':'Sisa tetap tercatat sebagai piutang customer.';
+ };
+ amount.oninput=update;choices.onchange=update;update();
 }

@@ -16,7 +16,17 @@ export function openDatabase(file){
  db.exec('PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;');
  db.exec('BEGIN IMMEDIATE');
  try{db.exec(readFileSync(new URL('./migrations/001.sql',import.meta.url),'utf8'));db.prepare('INSERT OR IGNORE INTO schema_migrations VALUES(1,?)').run(new Date().toISOString());if(!db.prepare('SELECT version FROM schema_migrations WHERE version=2').get()){db.exec(readFileSync(new URL('./migrations/002.sql',import.meta.url),'utf8'));db.prepare('INSERT INTO schema_migrations VALUES(2,?)').run(new Date().toISOString());}
- db.prepare('INSERT OR IGNORE INTO state VALUES(1,0,?)').run(encode(initialState()));db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');db.close();throw e;}
+ db.prepare('INSERT OR IGNORE INTO state VALUES(1,0,?)').run(encode(initialState()));
+ if(!db.prepare('SELECT version FROM schema_migrations WHERE version=3').get()){
+  const before=readState(db);const account=before.state.accounts.find(a=>a.id==='EXP-BAD-DEBT');
+  if(account&&account.name==='toko tidak bayar'){
+   const old=encode(before.state);account.name='Write Off';
+   const after=encode(before.state);db.prepare('UPDATE state SET body=?,revision=revision+1 WHERE id=1').run(after);
+   appendAudit(db,'system','migration.write-off-account',before.revision+1,old,after);
+  }
+  db.prepare('INSERT INTO schema_migrations VALUES(3,?)').run(new Date().toISOString());
+ }
+ db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');db.close();throw e;}
  return db;
 }
 export function transaction(db,fn){db.exec('BEGIN IMMEDIATE');try{const value=fn();db.exec('COMMIT');return value;}catch(e){db.exec('ROLLBACK');throw e;}}

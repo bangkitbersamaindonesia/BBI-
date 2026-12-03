@@ -189,3 +189,27 @@ test('Invoice workspace data and issuance/pricing are restricted to Admin 2 and 
   }
  }
 });
+
+test('invoice payment posts bank/AR and residual expense once, while receivable choice keeps the balance',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const sales=await f.login('doni'),a2=await f.login('admin2');
+ const run=async(h,a,i,extra={})=>{const r=await f.command(h,a,i,extra);assert.equal(r.status,200,encode(r.body));};
+ await run(sales,'so.create',{customer:'Toko Demo Lebak',deliveryDate:'2026-12-03',letterhead:'B',lines:[{sku:'OXF-BLK-XL',qty:1}]});
+ await run(a2,'invoice.issue',{id:readState(f.db).state.orders[0].id,date:'2026-12-03',priceLevel:'R',discountPercent:'0',final:true,authorized:true,lines:[{sku:'OXF-BLK-XL',quantityPcs:1,price:100000}]});
+ const doc=readState(f.db).state.invoices[0];const bank=readState(f.db).state.accounts.find(a=>a.group==='cash_bank'&&a.active).id;
+ await run(a2,'payment.record',{type:'customer',id:doc.id,date:'2026-12-03',amount:'40000',accountId:bank,reference:'DETAIL-PARTIAL',writeOff:false});
+ let projection=(await request(f.app,'/api/state',{headers:a2})).body.state;assert.equal(projection.invoices[0].remaining,'60000');assert.equal(projection.writeOffs.length,0);
+ const partial=encode(readState(f.db));assert.notEqual((await f.command(a2,'payment.record',{type:'customer',id:doc.id,date:'2026-12-03',amount:'50000',accountId:bank,reference:'DETAIL-WRITEOFF',writeOff:true,reason:''})).status,200);assert.equal(encode(readState(f.db)),partial);
+ const input={type:'customer',id:doc.id,date:'2026-12-03',amount:'50000',accountId:bank,reference:'DETAIL-WRITEOFF',writeOff:true,reason:'Sisa dihapus sesuai keputusan Admin 2'};
+ const once={requestId:'detail-invoice-payment-once-123',revision:readState(f.db).revision};await run(a2,'payment.record',input,once);await run(a2,'payment.record',input,once);
+ projection=(await request(f.app,'/api/state',{headers:a2})).body.state;assert.equal(projection.invoices[0].remaining,'0');assert.equal(projection.invoices[0].status,'SELESAI · WRITE-OFF');assert.equal(projection.writeOffs.length,1);assert.equal(projection.writeOffs[0].amount,'10000');assert.equal(projection.accounts.find(a=>a.id==='EXP-BAD-DEBT').name,'Write Off');
+ const journal=f.db.prepare('SELECT body FROM journals WHERE source=?').get(projection.writeOffs[0].id);const lines=JSON.parse(journal.body);assert(lines.some(l=>l.account==='expense:EXP-BAD-DEBT'&&l.debit==='10000'));assert(lines.some(l=>l.account==='ar'&&l.credit==='10000'));verifyAudit(f.db);
+});
+
+test('Write Off account migration preserves identity and old postings, audits once and is restart-safe',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'bbi-account-'));const file=join(dir,'test.sqlite');let db;
+ try{
+  db=openDatabase(file);const snapshot=readState(db);const account=snapshot.state.accounts.find(a=>a.id==='EXP-BAD-DEBT');account.name='toko tidak bayar';db.prepare('UPDATE state SET body=? WHERE id=1').run(encode(snapshot.state));db.prepare('DELETE FROM schema_migrations WHERE version=3').run();db.close();
+  db=openDatabase(file);assert.equal(readState(db).state.accounts.find(a=>a.id==='EXP-BAD-DEBT').name,'Write Off');assert.equal(readState(db).revision,snapshot.revision+1);assert.equal(db.prepare("SELECT count(*) n FROM audit WHERE action='migration.write-off-account'").get().n,1);verifyAudit(db);const revision=readState(db).revision;db.close();
+  db=openDatabase(file);assert.equal(readState(db).revision,revision);assert.equal(db.prepare('SELECT count(*) n FROM schema_migrations WHERE version=3').get().n,1);verifyAudit(db);
+ }finally{db?.close();rmSync(dir,{recursive:true,force:true});}
+});
