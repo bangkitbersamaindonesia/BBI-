@@ -89,3 +89,9 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Admin 1 selects supplier, then a filtered source invoice/bill. Display all source SKU lines with original discounted purchase prices; check a SKU before enabling quantity correction, bounded by unreturned entitlement.
 - After explicit confirmation that goods were returned and the supplier agreed to reduce the bill, Admin 1 saves and approves the supplier return in one atomic operation. Stock and Accounts Payable decrease once. Invalid submissions cannot leave partial requests, movements or credits.
 - Bills display and print/PDF show **Barang retur**, net bill value, adjusted PPN and remaining payable. Original posted bills and journals remain unchanged; append return credit records. Customer return approval by Admin 1 remains unchanged.
+
+## Customer overdue credit hold — 3 Desember 2026
+- Penerbitan invoice baru diblokir jika customer yang sama memiliki invoice dengan dueDate sebelum hari ini (Asia/Jakarta) dan sisa piutang positif. Berlaku juga ketika Admin Super menjalankan tindakan penerbitan; tidak ada bypass.
+- Sisa piutang memakai perhitungan settlement resmi: pembayaran, retur yang disetujui beserta penyesuaian pajak, dan write-off. Invoice jatuh tempo hari ini belum termasuk terlambat.
+- Draft dapat diedit. Saat penerbitan ditolak, pop-up menampilkan nama customer, nomor invoice, tanggal jatuh tempo, sisa tiap tagihan, dan total tunggakan. Penolakan tidak mengubah stok, piutang, atau jurnal.
+- Pemeriksaan wajib di server memakai tanggal aktual, sehingga tanggal invoice yang dimundurkan tidak melewati blokir. Setelah tunggakan selesai, invoice baru dapat diterbitkan.

@@ -14,6 +14,7 @@ import {selectNewArrival} from '../src/new-arrivals-model.js';
 import {financialReport} from '../src/financial-reports-model.js';
 import {purchaseOrderSaved} from './purchase-order-print.mjs';
 import {failure} from './security.mjs';
+import {assertCustomerCreditClear} from './customer-credit.mjs';
 export const permissions={
  'customer.save':['sales','admin1','admin2','admin3','superadmin'],
  'product.save':['admin1','admin2','admin3','superadmin'],'product.delete':['admin1','admin2','admin3','superadmin'],
@@ -69,6 +70,8 @@ export function applyCommand(state,user,action,input){
  }
  case 'bill.finalize':result=finalizeBillDraft(state,input.id,input,'admin2');if(result.bill)result.bill.authorizedBy=user.name;result.response.authorizedBy=user.name;break;
  case 'invoice.issue':{
+  const order=state.orders.find(o=>o.id===input.id);if(!order)throw failure('SO tidak ditemukan.');
+  assertCustomerCreditClear(state,order.customer);
   if(!['R','P','HK'].includes(input.priceLevel))throw failure('Pilih price level R, P atau HK.');
   result=issueCustomerInvoice(state,input.id,input,'admin2');result.invoice.authorizedBy=user.name;result.invoice.issuedBy=user.name;break;
  }

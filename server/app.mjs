@@ -130,6 +130,6 @@ export function createApp(db,config=configuration(),options={}){
     res.writeHead(200,{'Content-Type':'image/png','Content-Disposition':'inline; filename="photo.png"'});res.end(photo.body);return;
    }
    throw failure('Halaman tidak tersedia.',404);
-  }catch(error){if(!res.headersSent)send(res,error.status??(error.code?.startsWith('SQLITE')?409:400),{error:error.code?.startsWith('SQLITE')?'Data bertabrakan atau sedang digunakan. Periksa kembali isian.':error.message});else res.end();}
+  }catch(error){if(!res.headersSent)send(res,error.status??(error.code?.startsWith('SQLITE')?409:400),{error:error.code?.startsWith('SQLITE')?'Data bertabrakan atau sedang digunakan. Periksa kembali isian.':error.message,...(error.code==='CUSTOMER_OVERDUE'?{code:error.code}:{})});else res.end();}
  });server.requestTimeout=15000;server.headersTimeout=10000;return server;
 }
