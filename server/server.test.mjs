@@ -213,3 +213,32 @@ test('Write Off account migration preserves identity and old postings, audits on
   db=openDatabase(file);assert.equal(readState(db).revision,revision);assert.equal(db.prepare('SELECT count(*) n FROM schema_migrations WHERE version=3').get().n,1);verifyAudit(db);
  }finally{db?.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('supplier bill payments retain AP, settle fully or write off residual to income without stock changes',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const a1=await f.login('admin1'),a2=await f.login('admin2'),a3=await f.login('admin3');
+ const run=async(h,a,i,extra={})=>{const r=await f.command(h,a,i,extra);assert.equal(r.status,200,encode(r.body));};
+ for(let index=0;index<2;index++){
+  await run(a1,'po.create',{supplier:'Vendor Demo Sandang',warehouseId:'lebak',paymentTerms:'Net 30',discountPercent:'0',lines:[{sku:'OXF-BLK-XL',quantityPcs:1,price:85000}]});const po=readState(f.db).state.purchaseOrders.at(-1);
+  await run(a1,'po.approve',{id:po.id});await run(a2,'bill.finalize',{id:po.id,billReference:'BILL-PAYMENT-'+index,responseDate:'2026-12-03',ppnAmount:'0',final:true,authorized:true,lines:[{sku:'OXF-BLK-XL',quantityPcs:1,price:85000}]});
+ }
+ const s=readState(f.db).state,stock=encode(s.balances),bank=s.accounts.find(a=>a.group==='cash_bank'&&a.active).id;
+ const payment=(id,amount,reference,extra={})=>({type:'supplier',id,date:'2026-12-03',amount,reference,accountId:bank,...extra});
+ assert.equal((await f.command(a1,'payment.record',payment(s.bills[0].id,'30000','DENIED'))).status,403);assert.equal((await f.command(a3,'payment.record',payment(s.bills[0].id,'30000','DENIED3'))).status,403);
+ await run(a2,'payment.record',payment(s.bills[0].id,'30000','BILL-PARTIAL'));
+ let projected=(await request(f.app,'/api/state',{headers:a2})).body.state;assert.equal(projected.bills[0].remaining,'55000');assert.equal(projected.bills[0].status,'DIBAYAR SEBAGIAN');assert.equal(projected.writeOffs.length,0);
+ await run(a2,'payment.record',payment(s.bills[0].id,'55000','BILL-FULL'));projected=(await request(f.app,'/api/state',{headers:a2})).body.state;assert.equal(projected.bills[0].remaining,'0');assert.equal(projected.bills[0].status,'LUNAS');
+ const before=encode(readState(f.db));for(const input of [payment(s.bills[1].id,'85001','OVERPAY'),payment(s.bills[1].id,'60000','NO-REASON',{writeOff:true})])assert.notEqual((await f.command(a2,'payment.record',input)).status,200);assert.equal(encode(readState(f.db)),before);
+ const once={requestId:'supplier-payment-writeoff-once-123',revision:readState(f.db).revision};const input=payment(s.bills[1].id,'60000','BILL-WRITEOFF',{writeOff:true,reason:'Sisa tagihan dibebaskan supplier'});await run(a2,'payment.record',input,once);await run(a2,'payment.record',input,once);
+ projected=(await request(f.app,'/api/state',{headers:a2})).body.state;assert.equal(projected.bills[1].remaining,'0');assert.equal(projected.bills[1].status,'SELESAI · WRITE-OFF');assert.equal(projected.writeOffs.length,1);assert.equal(projected.writeOffs[0].amount,'25000');assert.equal(projected.writeOffs[0].accountId,'INCOME-AP-WRITEOFF');assert.equal(encode(projected.balances),stock);
+ const lines=JSON.parse(f.db.prepare('SELECT body FROM journals WHERE source=?').get(projected.writeOffs[0].id).body);assert(lines.some(l=>l.account==='ap'&&l.debit==='25000'));assert(lines.some(l=>l.account==='income:INCOME-AP-WRITEOFF'&&l.credit==='25000'));
+ const {financialReport}=await import('../src/financial-reports-model.js');const report=financialReport(readState(f.db).state,'2026-12-03','2026-12-03');assert.equal(report.netProfit,25000n);assert.equal(report.difference,0n);assert.equal(projected.accounts.some(a=>a.id==='INCOME-AP-WRITEOFF'),false);assert.equal(readState(f.db).state.accounts.find(a=>a.id==='INCOME-AP-WRITEOFF').name,'Write Off Supplier');verifyAudit(f.db);
+});
+
+test('supplier Write Off account rename is audited and idempotent across database restarts',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'bbi-supplier-account-'));const file=join(dir,'test.sqlite');let db;
+ try{
+  db=openDatabase(file);const snapshot=readState(db);snapshot.state.accounts.find(a=>a.id==='INCOME-AP-WRITEOFF').name='misc expenses';db.prepare('UPDATE state SET body=? WHERE id=1').run(encode(snapshot.state));db.prepare('DELETE FROM schema_migrations WHERE version=4').run();db.close();
+  db=openDatabase(file);const account=readState(db).state.accounts.find(a=>a.id==='INCOME-AP-WRITEOFF');assert.equal(account.name,'Write Off Supplier');assert.equal(account.group,'income');assert.equal(readState(db).revision,snapshot.revision+1);verifyAudit(db);const revision=readState(db).revision;db.close();
+  db=openDatabase(file);assert.equal(readState(db).revision,revision);assert.equal(db.prepare("SELECT count(*) n FROM audit WHERE action='migration.supplier-write-off-account'").get().n,1);verifyAudit(db);
+ }finally{db?.close();rmSync(dir,{recursive:true,force:true});}
+});

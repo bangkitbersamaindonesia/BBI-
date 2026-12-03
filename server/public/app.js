@@ -57,7 +57,7 @@ function render(){
  }
  if(page==='Bills'){
   if(allowed('bill.finalize')){work().insertAdjacentHTML('beforeend','<p class="muted">Admin 2 memeriksa draft dari PO. Koreksi SKU, qty dan harga; otorisasi sebelum disimpan. Bills tersimpan menambah hutang supplier (Accounts Payable) serta stok Gudang Lebak. Draft belum menambah hutang atau stok.</p>');for(const draft of state().billDrafts??[])button('Periksa draft bills '+draft.poId,()=>form('Draft bills dari '+draft.poId,[field('billReference','Nomor bills supplier'),field('responseDate','Tanggal barang diterima','date'),field('ppnAmount','PPN bills (Rp)','number'),field('final','Barang telah diterima; respons supplier final dan sisa tidak akan dikirim','checkbox'),field('authorized','Saya sebagai Admin 2 mengotorisasi bills dan pencatatan hutang serta stok Gudang Lebak','checkbox')],input=>command('bill.finalize',{...input,id:draft.poId,final:input.final==='true',authorized:input.authorized==='true'}),{lines:draft.lines,data:{ppnAmount:'0'},submitLabel:'Otorisasi & Simpan Bills'}),actions);}
-  docs('bills','supplier',doc=>{detail(doc);work().insertAdjacentHTML('beforeend','<p class="muted">Bills supplier: '+esc(doc.reference)+' · Diotorisasi: '+esc(doc.authorizedBy??'Riwayat sebelumnya')+' · Gudang penerimaan: '+esc(warehouses.find(w=>w.value===doc.warehouseId)?.label??doc.warehouseId)+' · Barang retur: − '+money(doc.returnTotal??0)+' · Jumlah setelah retur: '+money(doc.amountDueAfterReturns??doc.amountDue??doc.total)+' · Sisa hutang: '+money(doc.remaining??doc.amountDue??doc.total)+'</p>');button('Cetak / PDF Bills',()=>printSupplierBill(doc));});work().insertAdjacentHTML('beforeend','<h2>Loss sales / kekurangan PO</h2>'+table(['PO','SKU','Qty pcs','Keterangan'],(state().lossSales??[]).map(l=>[esc(l.poId),esc(l.sku),esc(l.quantityPcs),esc(l.reason)])));return;
+  docs('bills','supplier',doc=>{detail(doc);work().insertAdjacentHTML('beforeend','<p class="muted">Bills supplier: '+esc(doc.reference)+' · Diotorisasi: '+esc(doc.authorizedBy??'Riwayat sebelumnya')+' · Gudang penerimaan: '+esc(warehouses.find(w=>w.value===doc.warehouseId)?.label??doc.warehouseId)+' · Barang retur: − '+money(doc.returnTotal??0)+' · Jumlah setelah retur: '+money(doc.amountDueAfterReturns??doc.amountDue??doc.total)+' · Sisa hutang: '+money(doc.remaining??doc.amountDue??doc.total)+'</p>');button('Cetak / PDF Bills',()=>printSupplierBill(doc));if(allowed('payment.record')){const pay=button('Bayar',()=>invoicePaymentForm(doc,'supplier'));pay.disabled=BigInt(doc.remaining??0)===0n;}});work().insertAdjacentHTML('beforeend','<h2>Loss sales / kekurangan PO</h2>'+table(['PO','SKU','Qty pcs','Keterangan'],(state().lossSales??[]).map(l=>[esc(l.poId),esc(l.sku),esc(l.quantityPcs),esc(l.reason)])));return;
  }
  if(page==='Invoice'){
   if(allowed('invoice.issue'))for(const order of state().orders.filter(o=>!state().invoices.some(i=>i.orderId===o.id)))button('Draft '+order.id,()=>invoiceForm(order),actions);
@@ -104,20 +104,21 @@ function printSupplierBill(doc){
  const workspace=work();workspace.hidden=true;app.append(paper);window.print();paper.remove();workspace.hidden=false;
 }
 
-function invoicePaymentForm(doc){
+function invoicePaymentForm(doc,type='customer'){
+ const supplier=type==='supplier',label=supplier?'Bills':'Invoice',residualLabel=supplier?'utang':'piutang',partyLabel=supplier?'Supplier':'Customer';
  work().querySelector('[data-invoice-payment]')?.remove();
- const due=BigInt(doc.remaining??0);if(due<=0n){notice('Invoice sudah diselesaikan.');return;}
- const editor=form('Bayar Invoice '+doc.id,[field('date','Tanggal pembayaran','date'),field('amount','Jumlah pembayaran (Rp)','number'),field('accountId','Akun bank penerima','select',options(state().accounts.filter(a=>a.group==='cash_bank'&&a.active),'id','name')),field('reference','Referensi pembayaran unik')],async input=>{
+ const due=BigInt(doc.remaining??0);if(due<=0n){notice(label+' sudah diselesaikan.');return;}
+ const editor=form('Bayar '+label+' '+doc.id,[field('date','Tanggal pembayaran','date'),field('amount','Jumlah pembayaran (Rp)','number'),field('accountId',supplier?'Akun bank pembayaran':'Akun bank penerima','select',options(state().accounts.filter(a=>a.group==='cash_bank'&&a.active),'id','name')),field('reference','Referensi pembayaran unik')],async input=>{
   const amount=BigInt(input.amount);const choice=editor.querySelector('input[name=residual]:checked')?.value;
-  if(amount<due&&!choice)throw Error('Pilih Write-off atau Catat sebagai piutang.');
+  if(amount<due&&!choice)throw Error('Pilih Write-off atau Catat sebagai '+residualLabel+'.');
   const writeOff=amount<due&&choice==='writeoff';
-  await command('payment.record',{...input,type:'customer',id:doc.id,writeOff,reason:writeOff?editor.querySelector('[name=writeOffReason]').value:''});
+  await command('payment.record',{...input,type,id:doc.id,writeOff,reason:writeOff?editor.querySelector('[name=writeOffReason]').value:''});
  },{submitLabel:'Simpan Pembayaran'});
  editor.dataset.invoicePayment='true';
- editor.querySelector('h2').insertAdjacentHTML('afterend','<p>Customer: '+esc(doc.customer)+' · Sisa tagihan: <strong>'+money(due)+'</strong></p>');
+ editor.querySelector('h2').insertAdjacentHTML('afterend','<p>'+partyLabel+': '+esc(supplier?doc.supplier:doc.customer)+' · Sisa tagihan: <strong>'+money(due)+'</strong></p>');
  const amount=editor.querySelector('[name=amount]');amount.required=true;amount.max=due.toString();
  editor.querySelector('[name=reference]').required=true;
- const choices=document.createElement('fieldset');choices.hidden=true;choices.innerHTML='<legend>Sisa tagihan: <strong class="residual-total"></strong></legend><label><input type="radio" name="residual" value="writeoff"> Write-off · hapus sisa tagihan dan catat sebagai biaya Write Off</label><label><input type="radio" name="residual" value="receivable"> Catat sebagai piutang · sisa tetap menjadi tagihan toko</label><label class="writeoff-reason" hidden>Alasan write-off<textarea name="writeOffReason" maxlength="500"></textarea></label><p class="payment-outcome" role="status"></p>';
+ const choices=document.createElement('fieldset');choices.hidden=true;choices.innerHTML='<legend>Sisa tagihan: <strong class="residual-total"></strong></legend><label><input type="radio" name="residual" value="writeoff"> Write-off · '+(supplier?'hapus sisa utang dan catat sebagai Write Off Supplier (penambah laba)':'hapus sisa tagihan dan catat sebagai biaya Write Off')+'</label><label><input type="radio" name="residual" value="receivable"> Catat sebagai '+residualLabel+' · sisa tetap menjadi tagihan '+(supplier?'supplier':'toko')+'</label><label class="writeoff-reason" hidden>Alasan write-off<textarea name="writeOffReason" maxlength="500"></textarea></label><p class="payment-outcome" role="status"></p>';
  editor.querySelector('.actions').before(choices);
  const update=()=>{
   const valid=/^\d+$/.test(amount.value);const n=valid?BigInt(amount.value):null;
@@ -127,7 +128,7 @@ function invoicePaymentForm(doc){
   const writeOff=partial&&choices.querySelector('[name=residual]:checked')?.value==='writeoff';
   choices.querySelector('.writeoff-reason').hidden=!writeOff;choices.querySelector('.writeoff-reason').style.display=writeOff?'':'none';
   const reason=choices.querySelector('textarea');reason.required=writeOff;reason.disabled=!writeOff;
-  choices.querySelector('.payment-outcome').textContent=writeOff?'Sisa dicatat sebagai biaya Write Off dan invoice diselesaikan.':'Sisa tetap tercatat sebagai piutang customer.';
+  choices.querySelector('.payment-outcome').textContent=writeOff?(supplier?'Sisa utang dihapus sebagai Write Off Supplier, menambah laba. Bank hanya berkurang sebesar pembayaran.':'Sisa dicatat sebagai biaya Write Off dan invoice diselesaikan.'):'Sisa tetap tercatat sebagai '+residualLabel+' '+(supplier?'kepada supplier.':'customer.');
  };
  amount.oninput=update;choices.onchange=update;update();
 }

@@ -105,3 +105,9 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Pembayaran penuh atas sisa tagihan menandai invoice LUNAS. Untuk pembayaran kurang dari sisa, wajib memilih radio Write-off atau Catat sebagai piutang.
 - Write-off memerlukan alasan, menghapus sisa piutang dan membukukan biaya Write Off (pengurang laba); status SELESAI · WRITE-OFF membedakannya dari pembayaran penuh. Pilihan piutang mempertahankan sisa untuk ditagih. Bank hanya bertambah sebesar uang yang diterima.
 - Akun EXP-BAD-DEBT sebelumnya bernama toko tidak bayar ditampilkan sebagai Write Off melalui migrasi versi 3 dengan audit, mempertahankan identitas akun dan jurnal lama. Tidak membuat biaya ganda.
+
+## Pembayaran dari detail Bills Supplier
+- Admin 2 / Admin Super membuka Bills → Buka → Bayar, di sebelah Cetak / PDF Bills. Jumlah memakai sisa hutang setelah retur, pembayaran sebelumnya, dan write-off.
+- Pembayaran penuh menandai bills LUNAS. Pembayaran sebagian wajib memilih radio Write-off atau Catat sebagai utang. Write-off wajib alasan; status SELESAI · WRITE-OFF agar dibedakan dari uang yang benar-benar dibayar.
+- Catat sebagai utang mempertahankan sisa di Accounts Payable. Write-off mengurangi AP dan menambah laba lewat akun Income Write Off Supplier. Bank hanya berkurang sebesar pembayaran aktual; tidak mengubah stok, biaya persediaan atau COGS.
+- Akun INCOME-AP-WRITEOFF, sebelumnya bernama misc expenses, menjadi Write Off Supplier melalui migrasi versi 4 dengan audit. Identitas akun, kategori Income, dan jurnal lama dipertahankan. Akun biaya Write Off customer tetap terpisah karena dampak labanya berlawanan.

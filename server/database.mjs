@@ -26,6 +26,15 @@ export function openDatabase(file){
   }
   db.prepare('INSERT INTO schema_migrations VALUES(3,?)').run(new Date().toISOString());
  }
+ if(!db.prepare('SELECT version FROM schema_migrations WHERE version=4').get()){
+  const before=readState(db);const account=before.state.accounts.find(a=>a.id==='INCOME-AP-WRITEOFF');
+  if(account&&account.name==='misc expenses'){
+   const old=encode(before.state);account.name='Write Off Supplier';
+   const after=encode(before.state);db.prepare('UPDATE state SET body=?,revision=revision+1 WHERE id=1').run(after);
+   appendAudit(db,'system','migration.supplier-write-off-account',before.revision+1,old,after);
+  }
+  db.prepare('INSERT INTO schema_migrations VALUES(4,?)').run(new Date().toISOString());
+ }
  db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');db.close();throw e;}
  return db;
 }
