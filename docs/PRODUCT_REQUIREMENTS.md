@@ -137,3 +137,9 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Nominal adalah nilai invoice asli termasuk PPN; Total Amount mencakup seluruh invoice tahun buku, termasuk yang belum lunas. Invoice belum lunas ditampilkan dengan Paid Date Belum lunas dan hari kosong. Write-off diberi label tersendiri dan tidak dianggap pembayaran.
 - Rata-rata adalah rata-rata aritmetika jumlah hari dari tanggal invoice sampai pembayaran yang melunasi (bukan dari dueDate, bukan rata-rata antar customer, bukan pembobotan nominal). Pembayaran cicilan memakai tanggal pembayaran terakhir yang mencukupi setelah retur sah saat itu. Write-off dan retur tanpa pembayaran tidak dihitung sebagai lunas dalam statistik.
 - Transaksi setelah tanggal laporan diabaikan. Catatan menjelaskan dasar total dan jumlah invoice lunas yang masuk rata-rata. Akses hanya Admin Super, Cetak / PDF A4 landscape.
+
+## Koreksi Average Days to Pay — write-off sebagai pelunasan
+- Menggantikan aturan pengecualian write-off pada statistik sebelumnya: invoice dengan sisa dihapus buku dianggap lunas untuk Average Days to Pay. Tanggal write-off yang menutup seluruh sisa dipakai sebagai Paid Date, termasuk write-off tanpa pembayaran tunai.
+- Lama pelunasan = tanggal pelunasan tersebut dikurangi tanggal invoice. Invoice ini masuk jumlah invoice lunas dan rata-rata per customer serta keseluruhan.
+- Laporan menampilkan tanggal Paid Date beserta penanda Lunas · Write-off. Catatan akuntansi dan nominal uang diterima tetap terpisah dari biaya write-off; jurnal lama tidak diubah.
+- Laporan historis sebelum tanggal write-off tetap menunjukkan belum lunas, kecuali sebelumnya telah dilunasi pembayaran. Write-off sebagian yang belum menutup saldo belum dihitung lunas.

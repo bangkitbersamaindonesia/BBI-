@@ -12,7 +12,7 @@ export function averagePayDetail(state,asOf){
  for(const invoice of snapshot.invoices){
   const key=customerKey(invoice.customer);if(!groups.has(key))groups.set(key,{name:invoice.customer,documents:[],totalAmount:0n,totalDays:0,paidCount:0,averageDays:null});
   const group=groups.get(key),balance=documentBalance(snapshot,'customer',invoice.id),payment=paid.get(invoice.id),order=(state.orders??[]).find(o=>o.id===invoice.orderId);
-  group.documents.push({id:invoice.id,type:'Invoice',dueDate:invoice.dueDate??null,memo:invoice.memo??invoice.notes??order?.notes??'',account:'Accounts Receivable',amount:balance.total,date:invoice.date,paidDate:payment?.paidDate??null,days:payment?.days??null,status:balance.status});
+  group.documents.push({id:invoice.id,type:'Invoice',dueDate:invoice.dueDate??null,memo:invoice.memo??invoice.notes??order?.notes??'',account:'Accounts Receivable',amount:balance.total,date:invoice.date,paidDate:payment?.paidDate??null,days:payment?.days??null,settlementKind:payment?.settlementKind??null,status:balance.status});
   group.totalAmount+=balance.total;totalAmount+=balance.total;
   if(payment){group.totalDays+=payment.days;group.paidCount++;totalDays+=payment.days;paidCount++;}
  }
