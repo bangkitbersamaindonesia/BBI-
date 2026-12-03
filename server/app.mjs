@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {financialStatement} from './financial-statements.mjs';
 import {returnWorkspace} from './return-workspace.mjs';
 import {draftInvoicePricing,invoicePriceQuote} from '../src/invoice-pricing.js';
 import {purchaseOrderForPrint,purchaseOrderHtml} from './purchase-order-print.mjs';
@@ -105,12 +106,14 @@ export function createApp(db,config=configuration(),options={}){
    if(path==='/api/journals'&&req.method==='GET'){if(user.role!=='superadmin')throw failure('Akses ditolak.',403);send(res,200,db.prepare('SELECT * FROM journals ORDER BY date,source').all().map(j=>({...j,lines:JSON.parse(j.body),body:undefined})));return;}
    if(path==='/api/audit'&&req.method==='GET'){if(user.role!=='superadmin')throw failure('Akses ditolak.',403);const after=Number(url.searchParams.get('after')??0);send(res,200,db.prepare('SELECT seq,at,actor,action,revision,before_hash,after_hash,previous_hash,hash FROM audit WHERE seq>? ORDER BY seq LIMIT 200').all(Number.isSafeInteger(after)?after:0));return;}
    if(path==='/api/report'&&req.method==='GET'){
+    if(user.role!=='superadmin')throw failure('Seluruh laporan hanya untuk Admin Super.',403);
     const {state}=readState(db);state.users=db.prepare('SELECT id,name,role,active FROM users').all();const kind=url.searchParams.get('kind'),asOf=url.searchParams.get('end')??new Date().toISOString().slice(0,10),start=url.searchParams.get('start')??asOf.slice(0,4)+'-01-01';
     if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf)||!/^\d{4}-\d{2}-\d{2}$/.test(start)||!Number.isFinite(Date.parse(asOf))||!Number.isFinite(Date.parse(start))||start>asOf)throw failure('Periode laporan tidak valid.');
-    if(kind==='sales'&&['sales','superadmin'].includes(user.role)){send(res,200,salesReport(state,user,start,asOf));return;}
+    if(kind==='sales'){send(res,200,salesReport(state,user,start,asOf));return;}
     if(user.role!=='superadmin')throw failure('Laporan ini hanya untuk Admin Super.',403);
     let report;
-    if(kind==='financial'){const preset=url.searchParams.get('preset')??'custom',period=reportPeriod(preset,asOf,{start,end:asOf});report={period,current:financialReport(state,period.start,period.end),previous:financialReport(state,period.previousStart,period.previousEnd)};}
+    if(['balance-sheet','profit-loss'].includes(kind))report=financialStatement(state,kind,url.searchParams.get('preset')??'custom',asOf,{start,end:asOf});
+    else if(kind==='financial'){const preset=url.searchParams.get('preset')??'custom',period=reportPeriod(preset,asOf,{start,end:asOf});report={period,current:financialReport(state,period.start,period.end),previous:financialReport(state,period.previousStart,period.previousEnd)};}
     else if(kind==='ar')report=arAgingSummary(state,asOf);else if(kind==='ap')report=apAgingSummary(state,asOf);else if(kind==='average-pay')report=averageDaysToPay(state);
     else if(kind==='balances')report={customers:state.invoices.map(i=>documentBalance(state,'customer',i.id)),vendors:state.bills.map(i=>documentBalance(state,'supplier',i.id))};else throw failure('Laporan tidak ditemukan.',404);
     send(res,200,report);return;

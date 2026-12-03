@@ -111,3 +111,10 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Pembayaran penuh menandai bills LUNAS. Pembayaran sebagian wajib memilih radio Write-off atau Catat sebagai utang. Write-off wajib alasan; status SELESAI · WRITE-OFF agar dibedakan dari uang yang benar-benar dibayar.
 - Catat sebagai utang mempertahankan sisa di Accounts Payable. Write-off mengurangi AP dan menambah laba lewat akun Income Write Off Supplier. Bank hanya berkurang sebesar pembayaran aktual; tidak mengubah stok, biaya persediaan atau COGS.
 - Akun INCOME-AP-WRITEOFF, sebelumnya bernama misc expenses, menjadi Write Off Supplier melalui migrasi versi 4 dengan audit. Identitas akun, kategori Income, dan jurnal lama dipertahankan. Akun biaya Write Off customer tetap terpisah karena dampak labanya berlawanan.
+
+## Reports — akses dan laporan keuangan
+- Seluruh endpoint dan halaman laporan, termasuk Sales Report, hanya untuk Admin Super. Menggantikan izin laporan sales sebelumnya.
+- Financial mempunyai dua pilihan terpisah: Balance Sheet (saldo kumulatif per tanggal akhir) dan Profit & Loss (mutasi selama periode).
+- Laporan ditampilkan dengan nama perusahaan, judul, tanggal/periode, mata uang Rupiah, kolom periode pembanding, kelompok akun, subtotal dan total. Neraca menampilkan aset, liabilitas dan ekuitas; P&L menampilkan pendapatan, HPP, laba kotor, beban operasional, pendapatan lain dan laba bersih.
+- Nilai berasal dari pencatatan ledger yang didukung sistem, tanpa mengarang saldo kategori yang belum diposting.
+- Cetak / PDF membuka dialog cetak browser, mencetak laporan saja pada A4 portrait; pilih Save as PDF untuk menyimpan.

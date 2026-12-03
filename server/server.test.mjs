@@ -83,7 +83,7 @@ test('bad passwords are rate limited, cookies are HttpOnly and direct static ass
 test('unit conversion stays canonical, cannot override catalogue price, invoice access is role-bound',async t=>{
  const f=await fixture();t.after(()=>f.db.close());const sales=await f.login('doni');
  const r=await f.command(sales,'so.create',{customer:'Toko Demo Lebak',deliveryDate:'2026-11-27',letterhead:'B',lines:[{sku:'OXF-BLK-XL',qty:2,unit:'lusin',price:1}]});assert.equal(r.status,200,encode(r.body));const order=readState(f.db).state.orders[0];assert.equal(order.lines[0].quantityPcs,24);assert.equal(order.total,24*125000);
- const report=await request(f.app,'/api/report?kind=sales&start=2026-01-01&end=2026-12-31',{headers:sales});assert.equal(report.status,200,encode(report.body));assert.equal(report.body.scope,'Doni');
+ const report=await request(f.app,'/api/report?kind=sales&start=2026-01-01&end=2026-12-31',{headers:sales});assert.equal(report.status,403,encode(report.body));
 });
 test('Admin 1 sees saved Sales SO and shortage PO, edits SKU and qty, must save then authorize before PDF printing',async t=>{
  const f=await fixture();t.after(()=>f.db.close());const sales=await f.login('doni'),admin=await f.login('admin1'),admin2=await f.login('admin2');
@@ -241,4 +241,13 @@ test('supplier Write Off account rename is audited and idempotent across databas
   db=openDatabase(file);const account=readState(db).state.accounts.find(a=>a.id==='INCOME-AP-WRITEOFF');assert.equal(account.name,'Write Off Supplier');assert.equal(account.group,'income');assert.equal(readState(db).revision,snapshot.revision+1);verifyAudit(db);const revision=readState(db).revision;db.close();
   db=openDatabase(file);assert.equal(readState(db).revision,revision);assert.equal(db.prepare("SELECT count(*) n FROM audit WHERE action='migration.supplier-write-off-account'").get().n,1);verifyAudit(db);
  }finally{db?.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('every report is Super Admin only, financial statements have independent titles and rows',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const kinds=['sales','financial','balance-sheet','profit-loss','ar','ap','balances','average-pay'];
+ for(const name of ['doni','lutfi','admin1','admin2','admin3']){const h=await f.login(name);for(const kind of kinds)assert.equal((await request(f.app,'/api/report?kind='+kind+'&preset=month&start=2026-12-01&end=2026-12-03',{headers:h})).status,403,name+' '+kind);}
+ const h=await f.login('super');
+ for(const [kind,title]of [['balance-sheet','Balance Sheet'],['profit-loss','Profit & Loss']]){
+  const r=await request(f.app,'/api/report?kind='+kind+'&preset=month&start=2026-12-01&end=2026-12-03',{headers:h});assert.equal(r.status,200,encode(r.body));assert.equal(r.body.title,title);assert(r.body.rows.length>10);assert.equal(r.body.period.previousStart,'2026-11-01');assert.equal(r.body.period.start,'2026-12-01');
+ }
 });
