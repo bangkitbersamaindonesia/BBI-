@@ -251,3 +251,8 @@ test('every report is Super Admin only, financial statements have independent ti
   const r=await request(f.app,'/api/report?kind='+kind+'&preset=month&start=2026-12-01&end=2026-12-03',{headers:h});assert.equal(r.status,200,encode(r.body));assert.equal(r.body.title,title);assert(r.body.rows.length>10);assert.equal(r.body.period.previousStart,'2026-11-01');assert.equal(r.body.period.start,'2026-12-01');
  }
 });
+
+test('AR report declares dedicated presentation and accepts historical snapshot dates for Super Admin',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const h=await f.login('super');const r=await request(f.app,'/api/report?kind=ar&start=2026-01-01&end=2026-01-01',{headers:h});assert.equal(r.status,200);assert.equal(r.body.kind,'ar');assert.equal(r.body.asOf,'2026-01-01');assert.equal(r.body.totals.length,5);assert.equal(r.body.total,'0');
+ const asset=await request(f.app,'/ar-aging-report.js');assert.equal(asset.status,200);assert.match(asset.headers['content-type'],/javascript/);
+});

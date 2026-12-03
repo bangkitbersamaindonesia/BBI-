@@ -14,3 +14,16 @@ input[type=checkbox]{width:20px;height:20px;align-self:flex-start;padding:0}.inv
 
 .statement-header{display:block;background:white;color:#24334b;padding:0}
 @media print{body.printing-report .statement-header{display:block!important;background:white;color:black;padding:0}body.printing-report .statement-header p{color:black}}
+
+.ar-aging-report .statement-header h2{font-size:22px}.ar-aging-report .statement-header h3{font-size:26px}.ar-aging-report .statement-header p{font-size:18px;color:#24334b}
+.aging-scroll{overflow-x:auto}.aging-summary{width:100%;min-width:850px;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}.aging-summary thead th{background:linear-gradient(white,#f3f4f6);text-align:right;font-weight:650;white-space:nowrap;border-right:1px solid #e5e7eb}.aging-summary thead th:first-child{width:32%;min-width:230px}.aging-summary tbody th{font-weight:600;text-align:left;background:white;color:#24334b}.aging-summary td{text-align:right;white-space:nowrap}.aging-summary th,.aging-summary td{padding:9px 10px;border-bottom:1px solid #eceff2;border-right:1px solid #eceff2}.aging-summary tbody tr:nth-child(even){background:white}.aging-summary tfoot th,.aging-summary tfoot td{background:#edf4f7;font-weight:750}.aging-summary tfoot td{border-top:1px solid #111;border-bottom:3px double #111}.aging-summary tfoot th{text-align:left}.aging-empty{text-align:center!important;color:#64748b}.aging-footnote{font-size:12px;color:#64748b;margin-top:14px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media print{
+ @page aging{size:A4 landscape;margin:12mm}
+ body.printing-aging #report-result{page:aging}
+ body.printing-aging .aging-scroll{overflow:visible}
+ body.printing-aging .aging-summary{min-width:0;font-size:9pt;width:100%}
+ body.printing-aging .aging-summary th,body.printing-aging .aging-summary td{padding:6px 5px}
+ body.printing-aging .aging-summary thead th:first-child{min-width:0;width:32%}
+ body.printing-aging .aging-summary tfoot{display:table-row-group}
+ body.printing-aging .aging-summary thead{display:table-header-group}
+}

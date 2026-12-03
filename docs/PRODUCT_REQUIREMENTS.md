@@ -118,3 +118,9 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Laporan ditampilkan dengan nama perusahaan, judul, tanggal/periode, mata uang Rupiah, kolom periode pembanding, kelompok akun, subtotal dan total. Neraca menampilkan aset, liabilitas dan ekuitas; P&L menampilkan pendapatan, HPP, laba kotor, beban operasional, pendapatan lain dan laba bersih.
 - Nilai berasal dari pencatatan ledger yang didukung sistem, tanpa mengarang saldo kategori yang belum diposting.
 - Cetak / PDF membuka dialog cetak browser, mencetak laporan saja pada A4 portrait; pilih Save as PDF untuk menyimpan.
+
+## Customer · A/R Aging Summary — format laporan
+- Judul tengah Bangkit Bersama Indonesia, A/R Aging Summary dan As of tanggal pilihan. Satu baris per customer, urutan alfabetis.
+- Kolom Current, 1 - 30, 31 - 60, 61 - 90, > 90, TOTAL; total setiap kolom dan keseluruhan di baris TOTAL bawah.
+- Nominal menggunakan pemisah ribuan Indonesia dan dua desimal tanpa awalan Rp per sel; kredit negatif tetap ditampilkan. Umur dihitung dari jatuh tempo dan saldo historis sesudah pembayaran, retur dan write-off sampai tanggal laporan. Invoice tanpa dueDate memakai tanggal invoice dan diberi catatan.
+- Cetak / PDF hanya mencetak laporan, A4 landscape untuk memuat seluruh kolom. Akses tetap khusus Admin Super.
