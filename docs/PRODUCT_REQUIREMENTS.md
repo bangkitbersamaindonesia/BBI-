@@ -124,3 +124,9 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Kolom Current, 1 - 30, 31 - 60, 61 - 90, > 90, TOTAL; total setiap kolom dan keseluruhan di baris TOTAL bawah.
 - Nominal menggunakan pemisah ribuan Indonesia dan dua desimal tanpa awalan Rp per sel; kredit negatif tetap ditampilkan. Umur dihitung dari jatuh tempo dan saldo historis sesudah pembayaran, retur dan write-off sampai tanggal laporan. Invoice tanpa dueDate memakai tanggal invoice dan diberi catatan.
 - Cetak / PDF hanya mencetak laporan, A4 landscape untuk memuat seluruh kolom. Akses tetap khusus Admin Super.
+
+## Vendor · A/P Aging Summary — format laporan
+- Mengikuti format A/R Aging Summary dengan judul Bangkit Bersama Indonesia, A/P Aging Summary, As of tanggal pilihan; satu baris per vendor secara alfabetis.
+- Kolom Current, 1 - 30, 31 - 60, 61 - 90, > 90, TOTAL, serta total per kolom di bagian bawah. Format angka Indonesia dua desimal, kredit supplier negatif tetap ditampilkan.
+- Saldo dihitung dari bills dan penyesuaian PPN, pembayaran, retur supplier serta write-off sampai tanggal As of. Bills tanpa dueDate memakai tanggal bills dengan catatan.
+- Filter satu tanggal As of, Cetak / PDF A4 landscape, akses tetap hanya Admin Super.

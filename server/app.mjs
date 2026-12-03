@@ -114,7 +114,7 @@ export function createApp(db,config=configuration(),options={}){
     let report;
     if(['balance-sheet','profit-loss'].includes(kind))report=financialStatement(state,kind,url.searchParams.get('preset')??'custom',asOf,{start,end:asOf});
     else if(kind==='financial'){const preset=url.searchParams.get('preset')??'custom',period=reportPeriod(preset,asOf,{start,end:asOf});report={period,current:financialReport(state,period.start,period.end),previous:financialReport(state,period.previousStart,period.previousEnd)};}
-    else if(kind==='ar')report={...arAgingSummary(state,asOf),kind:'ar'};else if(kind==='ap')report=apAgingSummary(state,asOf);else if(kind==='average-pay')report=averageDaysToPay(state);
+    else if(kind==='ar')report={...arAgingSummary(state,asOf),kind:'ar'};else if(kind==='ap')report={...apAgingSummary(state,asOf),kind:'ap'};else if(kind==='average-pay')report=averageDaysToPay(state);
     else if(kind==='balances')report={customers:state.invoices.map(i=>documentBalance(state,'customer',i.id)),vendors:state.bills.map(i=>documentBalance(state,'supplier',i.id))};else throw failure('Laporan tidak ditemukan.',404);
     send(res,200,report);return;
    }

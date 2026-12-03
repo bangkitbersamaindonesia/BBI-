@@ -256,3 +256,8 @@ test('AR report declares dedicated presentation and accepts historical snapshot 
  const f=await fixture();t.after(()=>f.db.close());const h=await f.login('super');const r=await request(f.app,'/api/report?kind=ar&start=2026-01-01&end=2026-01-01',{headers:h});assert.equal(r.status,200);assert.equal(r.body.kind,'ar');assert.equal(r.body.asOf,'2026-01-01');assert.equal(r.body.totals.length,5);assert.equal(r.body.total,'0');
  const asset=await request(f.app,'/ar-aging-report.js');assert.equal(asset.status,200);assert.match(asset.headers['content-type'],/javascript/);
 });
+
+test('AP aging report has dedicated presentation metadata, historical as-of snapshot and Super Admin access',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const h=await f.login('super');const r=await request(f.app,'/api/report?kind=ap&start=2026-01-01&end=2026-01-01',{headers:h});assert.equal(r.status,200);assert.equal(r.body.kind,'ap');assert.equal(r.body.asOf,'2026-01-01');assert.equal(r.body.totals.length,5);assert.equal(r.body.total,'0');
+ for(const name of ['admin1','admin2','admin3','doni'])assert.equal((await request(f.app,'/api/report?kind=ap',{headers:await f.login(name)})).status,403);
+});
