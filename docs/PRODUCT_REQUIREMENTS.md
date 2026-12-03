@@ -95,3 +95,7 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Sisa piutang memakai perhitungan settlement resmi: pembayaran, retur yang disetujui beserta penyesuaian pajak, dan write-off. Invoice jatuh tempo hari ini belum termasuk terlambat.
 - Draft dapat diedit. Saat penerbitan ditolak, pop-up menampilkan nama customer, nomor invoice, tanggal jatuh tempo, sisa tiap tagihan, dan total tunggakan. Penolakan tidak mengubah stok, piutang, atau jurnal.
 - Pemeriksaan wajib di server memakai tanggal aktual, sehingga tanggal invoice yang dimundurkan tidak melewati blokir. Setelah tunggakan selesai, invoice baru dapat diterbitkan.
+
+## Akses halaman Invoice
+- Halaman Invoice (daftar, draft, detail, penerbitan dan cetak/PDF) hanya untuk Admin 2 dan Admin Super. Admin 1 tidak menerima daftar invoice lengkap dari API state.
+- Data terbatas untuk proses retur toko dan otorisasi retur tetap tersedia lewat form retur sesuai perannya. Laporan penjualan Sales tetap terbatas pada Sales yang bersangkutan.

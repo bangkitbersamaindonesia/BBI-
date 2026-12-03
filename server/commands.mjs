@@ -114,6 +114,7 @@ export function projectState(state,user){
    returns:state.returns.filter(r=>r.type==='customer'&&invoiceIds.has(r.sourceId)),payments:state.payments.filter(p=>p.type==='customer'&&invoiceIds.has(p.sourceId)).map(({accountId,...p})=>p),credits:state.credits.filter(c=>c.type==='customer'&&invoiceIds.has(c.sourceId)).map(({costReversal,lines,...c})=>c)};
  }
  if(user.role==='admin3')return {returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,checks:state.checks,accounts:result.accounts,balances:state.balances,newArrivalSkus:state.newArrivalSkus};
+ if(user.role!=='admin2')delete result.invoices;
  delete result.financialOpenings;delete result.costPools;
  return result;
 }

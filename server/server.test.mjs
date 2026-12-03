@@ -176,3 +176,16 @@ test('overdue customer blocks invoice posting atomically and cannot be bypassed 
  await run(a2,'payment.record',{type:'customer',id:invoice.id,amount:'60000',date:'2026-12-03',reference:'CREDIT-HOLD-FINAL',accountId:bank});
  await run(a2,'invoice.issue',{...input,id:next.id,date:'2026-12-03'});assert.equal(readState(f.db).state.invoices.length,2);verifyAudit(f.db);
 });
+
+test('Invoice workspace data and issuance/pricing are restricted to Admin 2 and Super Admin',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());
+ for(const name of ['admin1','admin2','admin3','super','doni']){
+  const h=await f.login(name);const s=(await request(f.app,'/api/state',{headers:h})).body.state;
+  if(['admin1','admin3'].includes(name))assert.equal(s.invoices,undefined);
+  if(['admin2','super'].includes(name))assert(Array.isArray(s.invoices));
+  if(!['admin2','super'].includes(name)){
+   assert.equal((await request(f.app,'/api/invoice-pricing?orderId=unavailable',{headers:h})).status,403);
+   assert.equal((await f.command(h,'invoice.issue',{id:'unavailable'})).status,403);
+  }
+ }
+});
