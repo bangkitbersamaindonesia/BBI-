@@ -12,10 +12,10 @@ import {applyCommand,projectState,permissions} from './commands.mjs';
 import {financialReport,reportPeriod} from '../src/financial-reports-model.js';
 import {arAgingSummary} from '../src/ar-aging-model.js';
 import {apAgingSummary} from '../src/ap-aging-model.js';
-import {averageDaysToPay} from '../src/average-pay-model.js';
+import {averagePayDetail} from './average-pay-detail.mjs';
 import {salesReport} from '../src/sales-report-model.js';
 import {documentBalance} from '../src/payments-model.js';
-const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/ar-aging-report.js',['ar-aging-report.js','text/javascript; charset=utf-8']],['/po-print.js',['po-print.js','text/javascript; charset=utf-8']],['/returns.js',['returns.js','text/javascript; charset=utf-8']],['/app.css',['app.css','text/css; charset=utf-8']]]);
+const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/average-pay-report.js',['average-pay-report.js','text/javascript; charset=utf-8']],['/ar-aging-report.js',['ar-aging-report.js','text/javascript; charset=utf-8']],['/po-print.js',['po-print.js','text/javascript; charset=utf-8']],['/returns.js',['returns.js','text/javascript; charset=utf-8']],['/app.css',['app.css','text/css; charset=utf-8']]]);
 export async function body(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>450000)throw failure('Unggahan / permintaan terlalu besar.',413);chunks.push(chunk);}try{return JSON.parse(Buffer.concat(chunks).toString());}catch{throw failure('Format permintaan tidak valid.');}}
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(encode(data));}
 function requireSession(db,req,access){const row=sessionFor(db,req.headers.cookie);if(!row||access&&row.email?.toLowerCase()!==access.email)throw failure('Silakan login kembali.',401);return row;}
@@ -107,14 +107,14 @@ export function createApp(db,config=configuration(),options={}){
    if(path==='/api/audit'&&req.method==='GET'){if(user.role!=='superadmin')throw failure('Akses ditolak.',403);const after=Number(url.searchParams.get('after')??0);send(res,200,db.prepare('SELECT seq,at,actor,action,revision,before_hash,after_hash,previous_hash,hash FROM audit WHERE seq>? ORDER BY seq LIMIT 200').all(Number.isSafeInteger(after)?after:0));return;}
    if(path==='/api/report'&&req.method==='GET'){
     if(user.role!=='superadmin')throw failure('Seluruh laporan hanya untuk Admin Super.',403);
-    const {state}=readState(db);state.users=db.prepare('SELECT id,name,role,active FROM users').all();const kind=url.searchParams.get('kind'),asOf=url.searchParams.get('end')??new Date().toISOString().slice(0,10),start=url.searchParams.get('start')??asOf.slice(0,4)+'-01-01';
+    const {state}=readState(db);state.users=db.prepare('SELECT id,name,role,active FROM users').all();const kind=url.searchParams.get('kind'),asOf=url.searchParams.get('end')??new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),start=url.searchParams.get('start')??asOf.slice(0,4)+'-01-01';
     if(!/^\d{4}-\d{2}-\d{2}$/.test(asOf)||!/^\d{4}-\d{2}-\d{2}$/.test(start)||!Number.isFinite(Date.parse(asOf))||!Number.isFinite(Date.parse(start))||start>asOf)throw failure('Periode laporan tidak valid.');
     if(kind==='sales'){send(res,200,salesReport(state,user,start,asOf));return;}
     if(user.role!=='superadmin')throw failure('Laporan ini hanya untuk Admin Super.',403);
     let report;
     if(['balance-sheet','profit-loss'].includes(kind))report=financialStatement(state,kind,url.searchParams.get('preset')??'custom',asOf,{start,end:asOf});
     else if(kind==='financial'){const preset=url.searchParams.get('preset')??'custom',period=reportPeriod(preset,asOf,{start,end:asOf});report={period,current:financialReport(state,period.start,period.end),previous:financialReport(state,period.previousStart,period.previousEnd)};}
-    else if(kind==='ar')report={...arAgingSummary(state,asOf),kind:'ar'};else if(kind==='ap')report={...apAgingSummary(state,asOf),kind:'ap'};else if(kind==='average-pay')report=averageDaysToPay(state);
+    else if(kind==='ar')report={...arAgingSummary(state,asOf),kind:'ar'};else if(kind==='ap')report={...apAgingSummary(state,asOf),kind:'ap'};else if(kind==='average-pay')report=averagePayDetail(state,asOf);
     else if(kind==='balances')report={customers:state.invoices.map(i=>documentBalance(state,'customer',i.id)),vendors:state.bills.map(i=>documentBalance(state,'supplier',i.id))};else throw failure('Laporan tidak ditemukan.',404);
     send(res,200,report);return;
    }

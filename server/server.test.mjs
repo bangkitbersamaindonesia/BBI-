@@ -261,3 +261,8 @@ test('AP aging report has dedicated presentation metadata, historical as-of snap
  const f=await fixture();t.after(()=>f.db.close());const h=await f.login('super');const r=await request(f.app,'/api/report?kind=ap&start=2026-01-01&end=2026-01-01',{headers:h});assert.equal(r.status,200);assert.equal(r.body.kind,'ap');assert.equal(r.body.asOf,'2026-01-01');assert.equal(r.body.totals.length,5);assert.equal(r.body.total,'0');
  for(const name of ['admin1','admin2','admin3','doni'])assert.equal((await request(f.app,'/api/report?kind=ap',{headers:await f.login(name)})).status,403);
 });
+
+test('Average Days to Pay report returns current-year grouped invoice details and totals for Super Admin only',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const h=await f.login('super');const r=await request(f.app,'/api/report?kind=average-pay&start=2026-12-03&end=2026-12-03',{headers:h});assert.equal(r.status,200);assert.equal(r.body.kind,'average-pay');assert.equal(r.body.year,2026);assert.equal(r.body.start,'2026-01-01');assert.equal(r.body.totalAmount,'0');assert.equal(r.body.averageDays,null);assert(Array.isArray(r.body.rows));
+ assert.equal((await request(f.app,'/api/report?kind=average-pay',{headers:await f.login('admin2')})).status,403);assert.equal((await request(f.app,'/average-pay-report.js')).status,200);
+});

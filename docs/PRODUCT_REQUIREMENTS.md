@@ -130,3 +130,10 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Kolom Current, 1 - 30, 31 - 60, 61 - 90, > 90, TOTAL, serta total per kolom di bagian bawah. Format angka Indonesia dua desimal, kredit supplier negatif tetap ditampilkan.
 - Saldo dihitung dari bills dan penyesuaian PPN, pembayaran, retur supplier serta write-off sampai tanggal As of. Bills tanpa dueDate memakai tanggal bills dengan catatan.
 - Filter satu tanggal As of, Cetak / PDF A4 landscape, akses tetap hanya Admin Super.
+
+## Customer · Average Days to Pay — detail tahun buku
+- Format mengikuti contoh: judul perusahaan, Average Days to Pay, All Transactions; kelompok per nama toko/customer, daftar invoice tahun buku dari 1 Januari sampai tanggal laporan (default tahun ini, kalender Asia/Jakarta).
+- Kolom Type, Due Date, Num, Memo, Account, Amount, Date, Paid Date, Avg Days to Pay. Baris total per customer dan TOTAL seluruh laporan menampilkan jumlah nominal invoice serta rata-rata hari.
+- Nominal adalah nilai invoice asli termasuk PPN; Total Amount mencakup seluruh invoice tahun buku, termasuk yang belum lunas. Invoice belum lunas ditampilkan dengan Paid Date Belum lunas dan hari kosong. Write-off diberi label tersendiri dan tidak dianggap pembayaran.
+- Rata-rata adalah rata-rata aritmetika jumlah hari dari tanggal invoice sampai pembayaran yang melunasi (bukan dari dueDate, bukan rata-rata antar customer, bukan pembobotan nominal). Pembayaran cicilan memakai tanggal pembayaran terakhir yang mencukupi setelah retur sah saat itu. Write-off dan retur tanpa pembayaran tidak dihitung sebagai lunas dalam statistik.
+- Transaksi setelah tanggal laporan diabaikan. Catatan menjelaskan dasar total dan jumlah invoice lunas yang masuk rata-rata. Akses hanya Admin Super, Cetak / PDF A4 landscape.
