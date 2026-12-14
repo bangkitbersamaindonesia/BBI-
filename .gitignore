@@ -8,3 +8,6 @@ backups/
 .env.*
 !*.env.example
 *credentials*.json
+
+/node_modules/
+/dist/

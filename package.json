@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "start": "node server/start.mjs",
     "test:server": "node --test server/*.test.mjs",
-    "user": "node server/manage.mjs user",
+    "user": "node --env-file=\"$HOME/.config/bbi/bbi.env\" server/manage.mjs user",
     "backup": "node server/manage.mjs backup",
     "verify:backup": "node server/manage.mjs verify"
   },

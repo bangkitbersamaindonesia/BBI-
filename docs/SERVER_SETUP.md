@@ -124,3 +124,36 @@ Uji pemulihan ke **file berbeda**, hentikan instance testing yang akan dipakai, 
 - Atur monitoring, backup terpisah, uji pemulihan, dan perlindungan disk mesin.
 
 Perubahan ini menyediakan fondasi server dan alur transaksi permanen yang dapat diuji. Ini **belum persetujuan go-live**; konfigurasi domain nyata, kesetaraan seluruh tampilan/report, migrasi saldo awal, dan pemeriksaan akuntansi masih perlu diselesaikan.
+
+## PM2 untuk satu akun Linux
+
+Gunakan unit pengguna ini sebagai alternatif bbi.service. Repo berada di ~/BBI- dengan Node 24 dan pm2 di /usr/bin. Siapkan ~/.config/bbi/bbi.env (izin 600) dari deploy/bbi.env.example. Isi nilai Access dan gunakan path absolut ke ~/.local/state/bbi/bbi.sqlite tanpa singkatan ~. Atur layanan asal Tunnel ke HTTP 127.0.0.1:5181 dan tetap gunakan HTTPS pada domain publik.
+
+```sh
+cd ~/BBI-
+mkdir -p ~/.config/systemd/user
+install -d -m 700 ~/.local/state/bbi
+install -m 600 deploy/bbi-pm2.service ~/.config/systemd/user/
+loginctl enable-linger "$USER"
+systemctl --user daemon-reload
+pm2 start server/start.mjs --name bbi --node-args="--env-file=$HOME/.config/bbi/bbi.env"
+pm2 save
+systemctl --user enable bbi-pm2
+```
+
+Pada database baru, buat akun superadmin dengan email yang diizinkan Access.
+
+```sh
+npm run user
+```
+
+Saat boot, unit memulihkan daftar aplikasi PM2 pengguna dari ~/.pm2/dump.pm2. Jalankan pm2 save setelah mengubah daftar aplikasi. Menghentikan unit akan menghentikan semua aplikasi PM2 pengguna. Untuk mengelola BBI saja gunakan perintah berikut.
+
+```sh
+pm2 list
+pm2 logs bbi
+pm2 restart bbi
+curl -fsS http://127.0.0.1:5181/healthz
+```
+
+Sesuaikan juga path database dan akun pada layanan backup sebelum mengaktifkan timer.
