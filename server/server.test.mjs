@@ -285,3 +285,11 @@ test('Admin 2 PPN payment reduces bank and payable, increases signed PPN and rec
  assert.notEqual((await f.command(a2,'ppn.pay',input)).status,200);await run(a2,'ppn.pay',{...input,amount:'7000',reference:'PPN-PAY-2'});p=await position();assert.equal(p.payable,'0');assert.equal(p.net,'0');assert.equal(p.paid,'11000');assert.equal(p.banks.find(b=>b.id===bank).balance,'100000');assert.notEqual((await f.command(a2,'ppn.pay',{...input,amount:'1',reference:'NO-PPN'})).status,200);
  const {financialReport}=await import('../src/financial-reports-model.js');const r=financialReport(readState(f.db).state,'0001-01-01','9999-12-31');assert.equal(r.difference,0n);assert.equal(r.expenses,0n);assert.equal(r.netProfit,15000n);verifyAudit(f.db);
 });
+
+test('user creation requires no email, and edits without email preserve existing Access identity metadata',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const h=await f.login('super');
+ const r=await request(f.app,'/api/users',{method:'POST',headers:h,input:{username:'newadmin',name:'New Admin',role:'admin1',password,active:true}});assert.equal(r.status,200,encode(r.body));assert.equal(f.db.prepare('SELECT email FROM users WHERE username=?').get('newadmin').email,null);
+ const login=await request(f.app,'/api/login',{method:'POST',input:{username:'newadmin',password}});assert.equal(login.status,200);
+ await saveUser(f.db,{username:'admin1',name:'Admin 1',role:'admin1',password:password+'new'},'test',true);assert.equal(f.db.prepare('SELECT email FROM users WHERE username=?').get('admin1').email,'admin1@example.com');
+ await saveUser(f.db,{username:'noemail',name:'No Email Admin',role:'admin2',password},'test',true);assert.equal(f.db.prepare('SELECT email FROM users WHERE username=?').get('noemail').email,null);verifyAudit(f.db);
+});

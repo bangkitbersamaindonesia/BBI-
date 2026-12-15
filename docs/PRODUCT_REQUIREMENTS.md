@@ -149,3 +149,8 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Bayar PPN: tanggal setoran, akun bank aktif, rupiah bulat positif, referensi/NTPN unik dan catatan. Maksimal setoran sebesar kurang bayar pada tanggal transaksi; tanggal tidak boleh di masa depan.
 - Memakai jurnal setoran PPN yang sudah ada: debit PPN-OUT, kredit bank. Saldo PPN negatif bertambah menuju nol, hutang PPN berkurang dan bank berkurang. Total setoran PPN bertambah. Tidak menggandakan beban tax expense atau laba.
 - Transaksi dicatat sebagai check setoran PPN dengan aktor Admin 2 sebenarnya, audit dan idempotensi server; stok dan jurnal lama tetap.
+
+## Pembuatan user tanpa email
+- Form Users dan perintah operator tidak meminta email. Akun baru dapat dibuat dengan username, nama, peran, password dan status aktif.
+- Email bukan syarat pembuatan akun, termasuk pada konfigurasi production. Metadata email lama tetap dipertahankan ketika user diedit tanpa field email.
+- Pemeriksaan identitas Cloudflare Access tetap berlaku; akun yang dipakai di lingkungan tersebut masih memerlukan pemetaan identitas yang cocok melalui konfigurasi/operator sebelum dapat login. Perubahan ini tidak menonaktifkan proteksi Access.

@@ -20,14 +20,15 @@ export async function body(req){let size=0;const chunks=[];for await(const chunk
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(encode(data));}
 function requireSession(db,req,access){const row=sessionFor(db,req.headers.cookie);if(!row||access&&row.email?.toLowerCase()!==access.email)throw failure('Silakan login kembali.',401);return row;}
 function canPhoto(state,user,type,id){if(type==='product')return state.products.some(p=>p.sku===id);if(type!=='customer')return false;return state.customers.some(c=>c.name===id&&(user.role!=='sales'||c.salesperson===user.name));}
-export async function saveUser(db,input,actor,requireEmail=false,checkSession=()=>{}){
+export async function saveUser(db,input,actor,_legacyRequireEmail=false,checkSession=()=>{}){
  if(!/^[a-z0-9._-]{3,64}$/.test(input.username??'')||!['sales','admin1','admin2','admin3','superadmin'].includes(input.role)||typeof input.name!=='string'||!input.name.trim()||input.name.length>120)throw failure('Isi username, nama dan peran yang valid.');
  if(input.role==='sales'&&!['Doni','Lutfi','Dipa'].includes(input.name))throw failure('Nama Sales harus Doni, Lutfi atau Dipa.');
- const email=String(input.email??'').trim().toLowerCase();if((requireEmail||email)&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw failure('Isi email pribadi untuk Cloudflare Access.');
+ const requestedEmail=input.email===undefined?undefined:String(input.email??'').trim().toLowerCase();if(requestedEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(requestedEmail))throw failure('Format email tidak valid.');
  const password=input.password?await passwordHash(input.password):null;
  return transaction(db,()=>{
   checkSession();
   const existing=db.prepare('SELECT * FROM users WHERE username=?').get(input.username);
+  const email=requestedEmail??existing?.email??'';
   if(!existing&&!password)throw failure('User baru memerlukan password minimal 14 karakter.');
   if(existing&&(existing.role!==input.role||existing.name!==input.name))throw failure('Nama dan peran user tersimpan tidak dapat diganti; buat akun baru untuk pergantian tugas.');
   if(existing?.role==='superadmin'&&input.active===false&&db.prepare("SELECT count(*) n FROM users WHERE role='superadmin' AND active=1").get().n<=1)throw failure('Minimal satu Admin Super harus tetap aktif.');

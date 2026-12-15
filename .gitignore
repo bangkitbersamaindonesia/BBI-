@@ -1,4 +1,3 @@
-
 # Private production state and credentials
 data/
 backups/
@@ -9,5 +8,6 @@ backups/
 !*.env.example
 *credentials*.json
 
+# Generated build output and installed dependencies
 /node_modules/
 /dist/
