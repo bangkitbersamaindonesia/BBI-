@@ -24,7 +24,7 @@ async function fixture(file=':memory:'){
  return {db,app,login,command};
 }
 test('password hashing and production configuration fail closed',async()=>{
- const h=await passwordHash(password);assert(!h.includes(password));assert(await passwordMatches(password,h));assert(!await passwordMatches('incorrect',h));await assert.rejects(passwordHash('short'));
+ const h=await passwordHash(password);assert(!h.includes(password));assert(await passwordMatches(password,h));assert(!await passwordMatches('incorrect',h));assert(await passwordMatches('short',await passwordHash('short')));await assert.rejects(passwordHash(''));await assert.rejects(passwordHash('x'.repeat(257)));
  assert.throws(()=>configuration({NODE_ENV:'production'}));assert.throws(()=>configuration({APP_ORIGIN:'http://example.com'}));assert.throws(()=>configuration({NODE_ENV:'production',APP_ORIGIN:'https://erp.example.com',CF_ACCESS_ISSUER:'https://attacker.example',CF_ACCESS_AUD:'aud'}));
 });
 test('login, CSRF, private origin, logout and revoked sessions',async t=>{
@@ -292,4 +292,25 @@ test('user creation requires no email, and edits without email preserve existing
  const login=await request(f.app,'/api/login',{method:'POST',input:{username:'newadmin',password}});assert.equal(login.status,200);
  await saveUser(f.db,{username:'admin1',name:'Admin 1',role:'admin1',password:password+'new'},'test',true);assert.equal(f.db.prepare('SELECT email FROM users WHERE username=?').get('admin1').email,'admin1@example.com');
  await saveUser(f.db,{username:'noemail',name:'No Email Admin',role:'admin2',password},'test',true);assert.equal(f.db.prepare('SELECT email FROM users WHERE username=?').get('noemail').email,null);verifyAudit(f.db);
+});
+
+test('short passwords create and reset users without email, revoke sessions and still require correct credentials',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const h=await f.login('super');
+ const input={username:'shortadmin',name:'Short Admin',role:'admin1',password:'a',active:true};const r=await request(f.app,'/api/users',{method:'POST',headers:h,input});assert.equal(r.status,200,encode(r.body));
+ const login=await request(f.app,'/api/login',{method:'POST',input:{username:'shortadmin',password:'a'}});assert.equal(login.status,200);const old={cookie:login.headers['set-cookie'].split(';')[0]};assert.equal((await request(f.app,'/api/state',{headers:old})).status,200);
+ await saveUser(f.db,{...input,password:'admin1'},'test');assert.equal((await request(f.app,'/api/state',{headers:old})).status,401);assert.equal((await request(f.app,'/api/login',{method:'POST',input:{username:'shortadmin',password:'admin1'}})).status,200);assert.equal((await request(f.app,'/api/login',{method:'POST',input:{username:'shortadmin',password:'wrong'}})).status,401);
+ await assert.rejects(saveUser(f.db,{username:'emptyadmin',name:'Empty',role:'admin1',password:''},'test'));verifyAudit(f.db);
+});
+
+test('production can use HTTPS username/password login without Access, while partial Access configuration is rejected',()=>{
+ const cfg=configuration({NODE_ENV:'production',APP_ORIGIN:'https://erp.example.com'});assert.equal(cfg.issuer,'');assert.equal(cfg.audience,'');
+ assert.throws(()=>configuration({NODE_ENV:'production',APP_ORIGIN:'http://erp.example.com'}));assert.throws(()=>configuration({NODE_ENV:'production',APP_ORIGIN:'https://erp.example.com',CF_ACCESS_ISSUER:'https://team.cloudflareaccess.com'}));assert.throws(()=>configuration({NODE_ENV:'production',APP_ORIGIN:'https://erp.example.com',CF_ACCESS_AUD:'aud'}));
+});
+
+test('optional Access validates signed tokens but requires no per-user email mapping',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());await saveUser(f.db,{username:'emailfree',name:'Email Free',role:'admin1',password:'admin1'},'test');
+ const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});const key=publicKey.export({format:'jwk'});key.kid='access-key';const cfg={...config,production:true,issuer:'https://team.cloudflareaccess.com',audience:'erp'};
+ const app=createApp(f.db,cfg,{fetcher:async()=>({ok:true,json:async()=>({keys:[key]})})});
+ const now=Math.floor(Date.now()/1000),head=Buffer.from(JSON.stringify({alg:'RS256',kid:'access-key'})).toString('base64url'),payload=Buffer.from(JSON.stringify({iss:cfg.issuer,aud:['erp'],email:'gateway@example.com',iat:now,exp:now+300})).toString('base64url'),body=head+'.'+payload,token=body+'.'+sign('RSA-SHA256',Buffer.from(body),privateKey).toString('base64url');
+ const login=await request(app,'/api/login',{method:'POST',headers:{'cf-access-jwt-assertion':token},input:{username:'emailfree',password:'admin1'}});assert.equal(login.status,200,encode(login.body));const cookie=login.headers['set-cookie'].split(';')[0];assert.equal((await request(app,'/api/state',{headers:{cookie,'cf-access-jwt-assertion':token}})).status,200);assert.equal((await request(app,'/api/state',{headers:{cookie}})).status,401);assert.equal((await request(app,'/api/login',{method:'POST',headers:{'cf-access-jwt-assertion':'invalid'},input:{username:'emailfree',password:'admin1'}})).status,401);
 });

@@ -27,7 +27,7 @@ node server/start.mjs
 
 `seed-test` hanya untuk database baru kosong dan dilarang pada `NODE_ENV=production`. Tersedia 5 SKU, 3 customer dan 2 vendor; tidak ada password default. Buat user lewat terminal. Untuk Sales gunakan nama persis `Doni`, `Lutfi`, atau `Dipa`. Peran yang diterima: `sales`, `admin1`, `admin2`, `admin3`, `superadmin`.
 
-Buka http://127.0.0.1:5181. Password minimal 14 karakter; tidak ditampilkan saat diketik. Admin Super dapat membuat akun lain di menu Users. Username, nama dan role akun tersimpan tidak dapat diganti agar pemilik histori tidak berubah; akun dapat dinonaktifkan, email diperbarui, password direset. Reset dan penonaktifan mencabut sesi lama. Sesi berakhir setelah 8 jam.
+Buka http://127.0.0.1:5181. Password wajib diisi (1–256 karakter); tidak ditampilkan saat diketik. Admin Super dapat membuat akun lain di menu Users. Username, nama dan role akun tersimpan tidak dapat diganti agar pemilik histori tidak berubah; akun dapat dinonaktifkan, password direset. Reset dan penonaktifan mencabut sesi lama. Sesi berakhir setelah 8 jam.
 
 Jika memakai database testing khusus yang dibuat Codex:
 
@@ -75,14 +75,14 @@ Foto produk maksimal enam slot; customer memiliki slot KTP, NPWP dan tampak toko
 
 ## Cloudflare production
 
-Diperlukan domain yang dikelola Cloudflare, team domain Access, AUD aplikasi, email individual pengguna, dan server yang selalu aktif. Jangan masukkan token Tunnel atau password ke GitHub.
+Diperlukan domain yang dikelola Cloudflare dan server yang selalu aktif. Cloudflare Access opsional; team domain Access dan AUD diperlukan hanya jika Access diaktifkan. Jangan masukkan token Tunnel atau password ke GitHub.
 
 1. Siapkan mesin Linux dengan Node 24.x, akun OS khusus `bbi`, source di `/opt/bbi`, direktori privat `/var/lib/bbi` dan `/var/backups/bbi` milik `bbi`. Sesuaikan path Node bila bukan `/usr/bin/node`.
 2. Salin `deploy/bbi.env.example` ke `/etc/bbi/bbi.env`, dengan izin hanya operator dan service BBI yang perlu. Isi hostname HTTPS, issuer team dan AUD yang sebenarnya. Set database ke `/var/lib/bbi/bbi.sqlite`.
-3. Buat database **kosong** untuk produksi. Jangan menjalankan `seed-test`. Buat Admin Super lewat CLI dengan environment yang sama dan email pribadi yang akan dipakai di Cloudflare. Lalu buat user lain.
+3. Buat database **kosong** untuk produksi. Jangan menjalankan `seed-test`. Buat Admin Super lewat CLI dengan environment yang sama tanpa email. Lalu buat user lain.
 4. Buat aplikasi Cloudflare Access untuk seluruh hostname ERP (termasuk `/api/*` dan foto). Batasi Allow ke email user yang berwenang, aktifkan MFA melalui penyedia identitas yang dipilih. Jangan menambahkan Bypass atau `Everyone`.
 5. Buat named Tunnel permanen, petakan hostname ke `http://127.0.0.1:5181`. Contoh konfigurasi ada di `deploy/cloudflared.example.yml`. Issuer/AUD pada server harus sama dengan aplikasi Access.
-6. Server memverifikasi signature RS256 token `Cf-Access-Jwt-Assertion`, issuer, audience, masa berlaku serta email. Identitas Cloudflare harus cocok dengan email akun BBI; email header biasa tidak dipercaya. Token tidak valid ditolak. Semua resource portal selain healthcheck memerlukan token dalam mode production. Jangan mengubah ke mode lokal untuk menghindari kegagalan login.
+6. Server memverifikasi signature RS256 token `Cf-Access-Jwt-Assertion`, issuer, audience, masa berlaku serta email. Identitas akun ERP ditentukan oleh username dan password, tanpa mencocokkan email akun BBI. Token tidak valid ditolak. Jika Access dikonfigurasi, semua resource portal selain healthcheck memerlukan token. Jangan mengubah ke mode lokal untuk menghindari kegagalan login.
 7. Jalankan `bbi.service` dan layanan cloudflared melalui systemd agar mulai otomatis setelah restart. Server BBI mengikat localhost saja. Jangan membuka port BBI/database langsung ke internet.
 8. Aktifkan `bbi-backup.timer` dan `bbi-backup.service` setelah memeriksa path/folder. Backup harian pukul 02:00 Asia/Jakarta; simpan salinan terenkripsi di lokasi terpisah. Atur retensi dan pemberitahuan kegagalan pada sistem backup operator.
 
@@ -116,8 +116,8 @@ Uji pemulihan ke **file berbeda**, hentikan instance testing yang akan dipakai, 
 ## Pemeriksaan sebelum operasional nyata
 
 - Uji user acceptance seluruh alur dengan data fiktif dan dua browser berbeda.
-- Pastikan tidak ada account superadmin testing, seluruh email/password produksi individual, dan akun pegawai keluar dinonaktifkan.
-- Uji blokir login Cloudflare email tidak terdaftar, role palsu, URL/API langsung dan akses foto customer Sales lain pada domain nyata.
+- Pastikan tidak ada account superadmin testing, seluruh akun/password produksi individual, dan akun pegawai keluar dinonaktifkan.
+- Jika Access dipakai, uji penolakan token tidak valid; uji role palsu, URL/API langsung dan akses foto customer Sales lain pada domain nyata.
 - Persiapkan saldo awal bank, piutang, hutang dan stok melalui proses migrasi yang direkonsiliasi; portal belum memiliki importer saldo awal lengkap.
 - Minta akuntan memeriksa pemetaan kategori SKU ke akun inventory/COGS/Sales dan saldo awal. Jurnal server saat ini memakai bucket internal inventory/revenue/COGS dan subakun untuk bank/expense/PPN; laporan per kategori SKU dan seluruh akun Fixed Assets/Loans belum menjadi ledger lengkap.
 - Cetak/PDF portal dan dashboard baru belum identik dengan seluruh revisi tampilan demo. Uji dan setujui dokumen sebelum dipakai sebagai dokumen resmi.
@@ -141,7 +141,7 @@ pm2 save
 systemctl --user enable bbi-pm2
 ```
 
-Pada database baru, buat akun superadmin dengan email yang diizinkan Access.
+Pada database baru, buat akun superadmin dengan username dan password tanpa email.
 
 ```sh
 npm run user
@@ -157,3 +157,7 @@ curl -fsS http://127.0.0.1:5181/healthz
 ```
 
 Sesuaikan juga path database dan akun pada layanan backup sebelum mengaktifkan timer.
+
+### Login tanpa email / Cloudflare Access
+Login ERP memakai username dan password (wajib diisi, maksimal 256 karakter; tidak wajib 14 karakter). Email tidak dibutuhkan pada form Users atau perintah user.
+Untuk production dengan login ERP saja, gunakan HTTPS APP_ORIGIN dan hapus/kosongkan CF_ACCESS_ISSUER serta CF_ACCESS_AUD. Cloudflare Tunnel tetap dapat dipakai untuk meneruskan trafik HTTPS. Jika memilih lapisan tambahan Access, isi kedua variabel tersebut; langkah konfigurasi Access di atas hanya berlaku untuk mode tambahan ini. Token Access valid tidak menggantikan password ERP.

@@ -18,7 +18,7 @@ import {documentBalance} from '../src/payments-model.js';
 const assets=new Map([['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/average-pay-report.js',['average-pay-report.js','text/javascript; charset=utf-8']],['/ar-aging-report.js',['ar-aging-report.js','text/javascript; charset=utf-8']],['/po-print.js',['po-print.js','text/javascript; charset=utf-8']],['/returns.js',['returns.js','text/javascript; charset=utf-8']],['/app.css',['app.css','text/css; charset=utf-8']]]);
 export async function body(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>450000)throw failure('Unggahan / permintaan terlalu besar.',413);chunks.push(chunk);}try{return JSON.parse(Buffer.concat(chunks).toString());}catch{throw failure('Format permintaan tidak valid.');}}
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(encode(data));}
-function requireSession(db,req,access){const row=sessionFor(db,req.headers.cookie);if(!row||access&&row.email?.toLowerCase()!==access.email)throw failure('Silakan login kembali.',401);return row;}
+function requireSession(db,req,access){const row=sessionFor(db,req.headers.cookie);if(!row)throw failure('Silakan login kembali.',401);return row;}
 function canPhoto(state,user,type,id){if(type==='product')return state.products.some(p=>p.sku===id);if(type!=='customer')return false;return state.customers.some(c=>c.name===id&&(user.role!=='sales'||c.salesperson===user.name));}
 export async function saveUser(db,input,actor,_legacyRequireEmail=false,checkSession=()=>{}){
  if(!/^[a-z0-9._-]{3,64}$/.test(input.username??'')||!['sales','admin1','admin2','admin3','superadmin'].includes(input.role)||typeof input.name!=='string'||!input.name.trim()||input.name.length>120)throw failure('Isi username, nama dan peran yang valid.');
@@ -29,7 +29,7 @@ export async function saveUser(db,input,actor,_legacyRequireEmail=false,checkSes
   checkSession();
   const existing=db.prepare('SELECT * FROM users WHERE username=?').get(input.username);
   const email=requestedEmail??existing?.email??'';
-  if(!existing&&!password)throw failure('User baru memerlukan password minimal 14 karakter.');
+  if(!existing&&!password)throw failure('User baru memerlukan password.');
   if(existing&&(existing.role!==input.role||existing.name!==input.name))throw failure('Nama dan peran user tersimpan tidak dapat diganti; buat akun baru untuk pergantian tugas.');
   if(existing?.role==='superadmin'&&input.active===false&&db.prepare("SELECT count(*) n FROM users WHERE role='superadmin' AND active=1").get().n<=1)throw failure('Minimal satu Admin Super harus tetap aktif.');
   const id=existing?.id??'U-'+random();
@@ -62,7 +62,7 @@ export function createApp(db,config=configuration(),options={}){
     const global=db.prepare("SELECT * FROM attempts WHERE key='global'").get();if(global?.reset_at>now&&global.failures>=100)throw failure('Login sementara dibatasi. Coba lagi nanti.',429);
     for(const k of [key,'global'])db.prepare('INSERT INTO attempts VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET failures=CASE WHEN reset_at<=? THEN 1 ELSE failures+1 END,reset_at=CASE WHEN reset_at<=? THEN excluded.reset_at ELSE reset_at END').run(k,now+900000,now,now);
     const user=db.prepare('SELECT * FROM users WHERE username=?').get(username);const valid=await passwordMatches(input.password,user?.password_hash);
-    if(!valid||!user?.active||access&&user.email!==access.email){appendAudit(db,'anonymous','login.failed',null);throw failure('Username atau password tidak sesuai.',401);}
+    if(!valid||!user?.active){appendAudit(db,'anonymous','login.failed',null);throw failure('Username atau password tidak sesuai.',401);}
     // Re-read after asynchronous password hashing so resets/deactivation cannot race login.
     const fresh=db.prepare('SELECT * FROM users WHERE id=? AND active=1 AND version=?').get(user.id,user.version);if(!fresh)throw failure('Akun berubah. Silakan login kembali.',401);
     const token=random(),csrf=random();db.prepare('DELETE FROM sessions WHERE expires<=?').run(now);db.prepare('INSERT INTO sessions VALUES(?,?,?,?,?)').run(hash(token),user.id,csrf,now+8*3600000,user.version);db.prepare('DELETE FROM attempts WHERE key=?').run(key);appendAudit(db,user.id,'login.success',null);

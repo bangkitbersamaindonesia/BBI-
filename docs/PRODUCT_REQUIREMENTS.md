@@ -154,3 +154,9 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Form Users dan perintah operator tidak meminta email. Akun baru dapat dibuat dengan username, nama, peran, password dan status aktif.
 - Email bukan syarat pembuatan akun, termasuk pada konfigurasi production. Metadata email lama tetap dipertahankan ketika user diedit tanpa field email.
 - Pemeriksaan identitas Cloudflare Access tetap berlaku; akun yang dipakai di lingkungan tersebut masih memerlukan pemetaan identitas yang cocok melalui konfigurasi/operator sebelum dapat login. Perubahan ini tidak menonaktifkan proteksi Access.
+
+## Koreksi kebijakan password dan email Cloudflare
+- Tidak ada batas minimal 14 karakter: password minimal 1 karakter, maksimal 256; kosong ditolak untuk user baru. Password tetap disimpan sebagai hash scrypt dan penggantian mencabut sesi.
+- Pembuatan dan login user tidak memerlukan email atau kecocokan email Cloudflare. Login ERP menggunakan username dan password.
+- HTTPS tetap wajib pada mode production. Cloudflare Access opsional: kosongkan kedua CF_ACCESS_ISSUER dan CF_ACCESS_AUD untuk memakai login ERP tanpa Access. Jika salah satu diisi, keduanya wajib; token tetap diverifikasi ketika Access diaktifkan.
+- Menggantikan persyaratan email individual/Access wajib dan panjang password 14 karakter pada dokumentasi sebelumnya. Tidak mengubah hak akses role, CSRF, pembatasan percobaan login, atau audit.

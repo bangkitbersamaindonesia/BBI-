@@ -4,7 +4,7 @@ import {hash} from './database.mjs';
 const scrypt=promisify(scryptCallback);
 export const random=()=>randomBytes(32).toString('base64url');
 export function failure(message,status=400){return Object.assign(Error(message),{status});}
-export async function passwordHash(password){if(typeof password!=='string'||password.length<14||password.length>256)throw failure('Password harus 14–256 karakter.');const salt=random();return salt+':'+Buffer.from(await scrypt(password,salt,64)).toString('hex');}
+export async function passwordHash(password){if(typeof password!=='string'||password.length<1||password.length>256)throw failure('Password wajib diisi, maksimal 256 karakter.');const salt=random();return salt+':'+Buffer.from(await scrypt(password,salt,64)).toString('hex');}
 const dummy='bbi-dummy-salt:'+ '0'.repeat(128);
 export async function passwordMatches(password,stored=dummy){if(typeof password!=='string'||password.length>256)return false;const [salt,key]=stored.split(':');const actual=Buffer.from(await scrypt(password,salt,64));return timingSafeEqual(actual,Buffer.from(key,'hex'));}
 export function configuration(env=process.env){
@@ -12,7 +12,8 @@ export function configuration(env=process.env){
  if(parsed.origin!==origin||parsed.username||parsed.password)throw Error('APP_ORIGIN harus berupa origin tanpa path.');
  const issuer=env.CF_ACCESS_ISSUER??'',audience=env.CF_ACCESS_AUD??'';
  if(issuer&&!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(issuer))throw Error('CF_ACCESS_ISSUER tidak valid.');
- if(production&&(parsed.protocol!=='https:'||!issuer||!audience))throw Error('Production memerlukan HTTPS APP_ORIGIN, CF_ACCESS_ISSUER dan CF_ACCESS_AUD.');
+ if(production&&parsed.protocol!=='https:')throw Error('Production memerlukan HTTPS APP_ORIGIN.');
+ if(Boolean(issuer)!==Boolean(audience))throw Error('Jika memakai Cloudflare Access, isi CF_ACCESS_ISSUER dan CF_ACCESS_AUD keduanya.');
  if(!production&&!['127.0.0.1','localhost','[::1]'].includes(parsed.hostname))throw Error('Mode testing lokal hanya untuk localhost.');
  return {production,origin,issuer,audience,port:Number(env.PORT??5181),file:env.BBI_DATABASE??'./data/bbi.sqlite'};
 }
