@@ -1,7 +1,7 @@
 import {canManageProducts} from './product-management.js';
-import {demoStore as store, subscribeDemo, notifyDemo} from './demo-store.js';
+import {demoStore as store, subscribeDemo} from './demo-store.js';
 import {salesCatalog} from './workspace-access.js';
-import {selectNewArrival} from './new-arrivals-model.js';
+import {newArrivalSkus} from './new-arrivals-model.js';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => (
   {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]
@@ -10,8 +10,7 @@ const money = value => 'Rp ' + new Intl.NumberFormat('id-ID').format(value);
 
 export function mountSalesTools(root, user, openProductManager) {
   let page = 'catalog';
-  const canSelect = user?.role === 'superadmin' &&
-    store.users.some(row => row.id === user.id && row.active && row.role === 'superadmin');
+
 
   root.innerHTML = `<section class="panel">
     <nav class="cc-tabs" aria-label="Halaman SKU Center">
@@ -22,14 +21,14 @@ export function mountSalesTools(root, user, openProductManager) {
     <div class="panel-head"><div>
       <h2 class="catalog-title">SKU Center · Katalog Produk</h2>
       <p>Foto produk, nama / kode SKU, size, warna dan harga jual per pcs.</p>
-      ${canSelect ? '<p>Pilih checkbox SKU untuk menampilkannya di Barang Baru Datang.</p>' : ''}
+      <p>Barang baru datang menampilkan SKU yang ditambahkan selama 30 hari kalender terakhir.</p>
     </div><label>Cari produk<input type="search" id="catalog-search" placeholder="Nama, SKU, size, warna…"></label></div>
     <p id="catalog-count"></p><p class="catalog-message" role="status"></p>
     <div id="sales-catalog" class="sales-catalog"></div>
   </section>`;
   const search = root.querySelector('#catalog-search');
   function render() {
-    const selected = new Set(store.newArrivalSkus ?? []);
+    const selected = new Set(newArrivalSkus(store.products));
     const products = salesCatalog(store.products, search.value)
       .filter(product => page !== 'arrivals' || selected.has(product.sku));
     root.querySelector('.catalog-title').textContent =
@@ -50,16 +49,13 @@ export function mountSalesTools(root, user, openProductManager) {
           <h3>${esc(product.name)}</h3><p>${esc(product.sku)}</p>
           <p>${esc(product.size)} · ${esc(product.color)}</p>
           <strong>${money(product.sellingPrice)} / pcs</strong>
-          ${canSelect ? `<label class="new-arrival-choice"><input type="checkbox"
-            data-arrival-sku="${esc(product.sku)}" ${selected.has(product.sku) ? 'checked' : ''}>
-            Barang Baru Datang · ${esc(product.sku)}</label>` : ''}
           ${product.photos.length > 1 ? `<div class="catalog-thumbnails">${product.photos.map((photo,index) => `
             <button type="button" data-catalog-photo="${esc(photo.src)}" aria-label="Foto ${index+1} ${esc(product.sku)}">
               <img src="${esc(photo.src)}" alt="Foto ${index+1}" loading="lazy" width="48" height="48">
             </button>`).join('')}</div>` : ''}
         </div>
       </article>`).join('') || `<p>${page === 'arrivals'
-        ? 'Belum ada barang baru datang yang dipilih Admin super atau sesuai pencarian.'
+        ? 'Belum ada SKU yang ditambahkan dalam 30 hari kalender terakhir atau sesuai pencarian.'
         : 'Tidak ada produk yang sesuai.'}</p>`;
   }
   root.querySelector('[data-manage-catalog]')?.addEventListener('click',()=>{if(canManageProducts(store,user))openProductManager?.();});
@@ -72,18 +68,6 @@ export function mountSalesTools(root, user, openProductManager) {
     }
     const photo = event.target.closest('[data-catalog-photo]');
     if (photo) photo.closest('.catalog-card').querySelector('.catalog-image img').src = photo.dataset.catalogPhoto;
-  });
-  root.addEventListener('change', event => {
-    const checkbox = event.target.closest('[data-arrival-sku]');
-    if (!checkbox) return;
-    try {
-      selectNewArrival(store, checkbox.dataset.arrivalSku, checkbox.checked, user);
-      root.querySelector('.catalog-message').textContent = 'Pilihan barang baru datang tersimpan pada sesi demo.';
-      notifyDemo();
-    } catch (error) {
-      root.querySelector('.catalog-message').textContent = error.message;
-      render();
-    }
   });
   subscribeDemo(render);
   render();

@@ -1,19 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {selectNewArrival} from './new-arrivals-model.js';
-
-test('Only an active known superadmin can select and remove arrivals without duplicates', () => {
-  const admin = {id:'super',role:'superadmin',active:true};
-  const sales = {id:'sales',role:'sales',active:true};
-  const store = {users:[admin,sales],products:[{sku:'A'},{sku:'B'}]};
-  selectNewArrival(store,'A',true,admin);
-  selectNewArrival(store,'A',true,admin);
-  assert.deepEqual(store.newArrivalSkus,['A']);
-  const before = structuredClone(store);
-  assert.throws(()=>selectNewArrival(store,'B',true,sales));
-  assert.throws(()=>selectNewArrival(store,'B',true,{id:'unknown',role:'superadmin'}));
-  assert.throws(()=>selectNewArrival(store,'missing',true,admin));
-  assert.deepEqual(store,before);
-  selectNewArrival(store,'A',false,admin);
-  assert.deepEqual(store.newArrivalSkus,[]);
+import {newArrivalSkus} from './new-arrivals-model.js';
+test('arrivals expire on calendar day 30, independent of month boundaries and manual choices',()=>{
+ const products=[{sku:'JAN1',createdAt:'2026-01-01T00:00:00+07:00'},{sku:'JAN2',createdAt:'2026-01-02T23:59:00+07:00'},{sku:'FUTURE',createdAt:'2026-02-01T00:00:00+07:00'},{sku:'LEGACY'},{sku:'INVALID',createdAt:'bad'}];
+ assert.deepEqual(newArrivalSkus(products,'2026-01-30T23:59:00+07:00'),['JAN1','JAN2']);
+ assert.deepEqual(newArrivalSkus(products,'2026-01-31T00:00:00+07:00'),['JAN2']);
+ assert.deepEqual(newArrivalSkus(products,'2026-02-01T00:00:00+07:00'),['FUTURE']);
 });

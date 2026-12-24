@@ -39,7 +39,7 @@ export function submitOrder(store, input, role, existing = null) {
     throw Error('Pilih Sales Doni, Lutfi, atau Dipa.');
   }
   const paymentTerms=input.paymentTerms??existing?.paymentTerms??store.customers?.find(c=>c.name===input.customer)?.terms??'Cash';
-  if(!['Cash','Net 14','Net 30','Net 60'].includes(paymentTerms))throw Error('Pilih Cash / Tempo yang valid.');
+  if(!['Cash','Net 14','Net 30','Net 45','Net 60','Net 75'].includes(paymentTerms))throw Error('Pilih Cash / Tempo yang valid.');
   const discountPercent=previewInvoiceAmounts({lines:[]},[],input.discountPercent??existing?.discountPercent??'0').percent;
   if([input.notes2,input.expedition].some(v=>text(v).length>500))throw Error('Note dan ekspedisi maksimal 500 karakter.');
   const letterhead = input.letterhead ?? 'B';

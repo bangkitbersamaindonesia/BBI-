@@ -10,7 +10,7 @@ import {saveVendor} from '../src/vendor-center-model.js';
 import {priceForLevel} from '../src/price-level.js';
 import {validateSku,UNITS} from '../src/sku-model.js';
 import {editProduct,deleteProduct} from '../src/product-management.js';
-import {selectNewArrival} from '../src/new-arrivals-model.js';
+import {newArrivalSkus} from '../src/new-arrivals-model.js';
 import {financialReport} from '../src/financial-reports-model.js';
 import {purchaseOrderSaved} from './purchase-order-print.mjs';
 import {failure} from './security.mjs';
@@ -19,7 +19,7 @@ import {assertCustomerCreditClear} from './customer-credit.mjs';
 export const permissions={
  'customer.save':['sales','admin1','admin2','admin3','superadmin'],
  'product.save':['admin1','admin2','admin3','superadmin'],'product.delete':['admin1','admin2','admin3','superadmin'],
- 'arrival.set':['superadmin'],'vendor.save':['admin1','admin2','superadmin'],
+ 'vendor.save':['admin1','admin2','superadmin'],
  'so.create':['sales','superadmin'],'so.edit':['sales','superadmin'],'so.delete':['sales','superadmin'],
  'po.create':['admin1','superadmin'],'po.edit':['admin1','superadmin'],'po.approve':['admin1','superadmin'],
  'bill.finalize':['admin2','superadmin'],'invoice.issue':['admin2','superadmin'],
@@ -37,7 +37,7 @@ export function applyCommand(state,user,action,input){
  case 'customer.save': {
   if(user.role==='sales'&&input.originalName&&state.orders.some(o=>o.customer===input.originalName)&&input.active===false)throw failure('Customer dengan transaksi tidak dapat dinonaktifkan oleh Sales.');
   if(!state.users.some(u=>u.role==='sales'&&u.active&&u.name===(user.role==='sales'?user.name:input.salesperson)))throw failure('Pilih Sales aktif.');
-  if(!['Cash','Net 14','Net 30','Net 60'].includes(input.terms))throw failure('Pilih term of payment yang valid.');
+  if(!['Cash','Net 14','Net 30','Net 45','Net 60','Net 75'].includes(input.terms))throw failure('Pilih term of payment yang valid.');
   const existing=state.customers.find(c=>c.name===input.originalName);
   if(existing&&existing.salesperson!==(user.role==='sales'?user.name:input.salesperson)&&state.orders.some(o=>o.customer===existing.name))throw failure('Customer dengan transaksi tidak dapat dipindahkan Sales tanpa proses serah terima.');
   result=saveCustomer(state,{...input,documentPhotos:undefined},input.originalName??null,actor);break;
@@ -47,10 +47,9 @@ export function applyCommand(state,user,action,input){
   input={...input,sellingPrice:priceForLevel(Number(input.purchasePrice),'R')};
   if(input.originalSku){result=editProduct(state,input.originalSku,input,actor);break;}
   const {value,errors}=validateSku({...input,qty:'0',warehouseId:'lebak'},state.products);if(Object.keys(errors).length)throw failure(Object.values(errors)[0]);
-  const {quantityPcs,warehouseId,...product}=value;state.products.push(product);result=product;break;
+  const {quantityPcs,warehouseId,...product}=value;product.createdAt=new Date().toISOString();state.products.push(product);result=product;break;
  }
  case 'product.delete':deleteProduct(state,input.sku,actor);break;
- case 'arrival.set':selectNewArrival(state,input.sku,input.selected===true,actor);break;
  case 'so.create':case 'so.edit':{
   const customer=state.customers.find(c=>c.name===input.customer&&c.active!==false);if(!customer)throw failure('Pilih customer aktif.');
   const owner=user.role==='sales'?user.name:customer.salesperson;if(!owner||customer.salesperson!==owner)throw failure('Customer bukan milik Sales ini.',403);
@@ -103,7 +102,7 @@ function invoiceSettlement(state,i){const b=documentBalance(state,'customer',i.i
 function billSettlement(state,bill){const b=documentBalance(state,'supplier',bill.id);const returnTotal=state.credits.filter(c=>c.type==='supplier'&&c.sourceId===bill.id).reduce((s,c)=>s+BigInt(c.total),0n);return {...bill,returnTotal:returnTotal.toString(),netTotal:(BigInt(bill.total)-returnTotal).toString(),amountDueAfterReturns:b.due.toString(),remaining:b.remaining.toString(),status:b.status};}
 function safeInvoice(i){return {returnTotal:i.returnTotal,netTotal:i.netTotal,amountDueAfterReturns:i.amountDueAfterReturns,remaining:i.remaining,id:i.id,orderId:i.orderId,customer:i.customer,date:i.date,dueDate:i.dueDate,total:i.total,amountDue:i.amountDue,ppn:i.ppn,letterhead:i.letterhead,status:i.status,warehouseId:i.warehouseId,authorizedBy:i.authorizedBy,authorizedAt:i.authorizedAt,discountPercent:i.discountPercent,lines:i.lines.map(l=>({sku:l.sku,name:l.name,quantityPcs:l.quantityPcs,price:l.price,grossPrice:l.grossPrice,subtotal:l.subtotal}))};}
 export function projectState(state,user){
- const result=structuredClone(state);delete result.users;result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
+ const result=structuredClone(state);delete result.users;result.newArrivalSkus=newArrivalSkus(state.products);result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
  if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>po.status==='Siap dikirim'&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
  if(['admin2','superadmin'].includes(user.role))result.ppnPosition=ppnPaymentPosition(state);
  if(user.role==='superadmin')return result;
@@ -112,11 +111,11 @@ export function projectState(state,user){
  if(user.role==='sales'){
   const orders=state.orders.filter(o=>o.salesperson===user.name),orderIds=new Set(orders.map(o=>o.id));
   const invoices=result.invoices.filter(i=>orderIds.has(i.orderId)).map(safeInvoice),invoiceIds=new Set(invoices.map(i=>i.id));
-  return {products:state.products.map(p=>({sku:p.sku,name:p.name,size:p.size,color:p.color,sellingPrice:p.sellingPrice,unit:p.unit})),newArrivalSkus:state.newArrivalSkus,
+  return {products:state.products.map(p=>({sku:p.sku,name:p.name,size:p.size,color:p.color,sellingPrice:p.sellingPrice,unit:p.unit})),newArrivalSkus:result.newArrivalSkus,
    customers:state.customers.filter(c=>c.salesperson===user.name).map(({documentPhotos,...c})=>c),orders,invoices,
    returns:state.returns.filter(r=>r.type==='customer'&&invoiceIds.has(r.sourceId)),payments:state.payments.filter(p=>p.type==='customer'&&invoiceIds.has(p.sourceId)).map(({accountId,...p})=>p),credits:state.credits.filter(c=>c.type==='customer'&&invoiceIds.has(c.sourceId)).map(({costReversal,lines,...c})=>c)};
  }
- if(user.role==='admin3')return {returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,checks:state.checks,accounts:result.accounts,balances:state.balances,newArrivalSkus:state.newArrivalSkus};
+ if(user.role==='admin3')return {returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,checks:state.checks,accounts:result.accounts,balances:state.balances,newArrivalSkus:result.newArrivalSkus};
  if(user.role!=='admin2')delete result.invoices;
  delete result.financialOpenings;delete result.costPools;
  return result;

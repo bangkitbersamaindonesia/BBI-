@@ -174,3 +174,6 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Migrasi versi 5 menggabungkan stok per SKU dan reservasi ke Lebak tanpa mengubah total pcs maupun nilai persediaan. Target draft PO dan retur supplier belum disetujui dialihkan ke Lebak.
 - Riwayat dokumen terposting, jurnal dan audit lama dipertahankan. Perpindahan saldo gudang dicatat sebagai mutasi penggabungan dan audit migrasi, bukan penjualan/pembelian baru.
 - Migrasi atomik dan hanya sekali. Backup database lokal dibuat sebelum penerapan. Data demo baru juga menggunakan Lebak saja.
+
+### Barang baru datang otomatis
+SKU Center memakai tanggal penambahan SKU (waktu Asia/Jakarta), selama hari ke-0 sampai ke-29. Pada hari ke-30 SKU otomatis tidak ditampilkan di Barang baru datang, tetapi tetap di katalog. Periode bergulir lintas bulan; bukan reset serentak pada awal bulan. Edit SKU tidak memperpanjang periode. Pilihan manual superadmin dinonaktifkan. Tanggal SKU lama dipulihkan dari audit penambahan bila tersedia; tanggal yang tidak diketahui tidak dikarang.

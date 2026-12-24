@@ -328,3 +328,14 @@ test('warehouse migration is atomic, audited once, and leaves journals intact',(
  const dir=mkdtempSync(join(tmpdir(),'bbi-warehouse-')),file=join(dir,'test.sqlite');
  try{let db=openDatabase(file);const state=initialState(true);state.balances=[{sku:'OXF-BLK-XL',warehouseId:'lebak',quantityPcs:120},{sku:'OXF-BLK-XL',warehouseId:'kediri',quantityPcs:24}];db.prepare('UPDATE state SET body=? WHERE id=1').run(encode(state));db.exec('DELETE FROM schema_migrations WHERE version=5');const journals=encode(db.prepare('SELECT * FROM journals').all());db.close();db=openDatabase(file);assert.deepEqual(readState(db).state.balances,[{sku:'OXF-BLK-XL',warehouseId:'lebak',quantityPcs:144}]);assert.equal(encode(db.prepare('SELECT * FROM journals').all()),journals);assert.equal(db.prepare("SELECT count(*) n FROM audit WHERE action='migration.warehouse-lebak'").get().n,1);verifyAudit(db);const once=encode(readState(db));db.close();db=openDatabase(file);assert.equal(encode(readState(db)),once);verifyAudit(db);db.close();}finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('new product creation time is server-owned; editing preserves it and manual arrivals endpoint is disabled',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const admin=await f.login('admin1'),superuser=await f.login('super');
+ const input={sku:'NEW-TEST',name:'New',size:'M',color:'Blue',purchasePrice:'1000',sellingPrice:'1300',unit:'pcs',notes:'',createdAt:'2000-01-01T00:00:00Z'};
+ assert.equal((await f.command(admin,'product.save',input)).status,200);
+ const created=readState(f.db).state.products.find(p=>p.sku===input.sku).createdAt;assert(created.startsWith(new Date().toISOString().slice(0,10)));
+ assert.equal((await f.command(admin,'product.save',{...input,originalSku:input.sku,name:'Updated'})).status,200);
+ assert.equal(readState(f.db).state.products.find(p=>p.sku===input.sku).createdAt,created);
+ const snapshot=await request(f.app,'/api/state',{headers:await f.login('doni')});assert(snapshot.body.state.newArrivalSkus.includes(input.sku));
+ assert.notEqual((await f.command(superuser,'arrival.set',{sku:input.sku,selected:false})).status,200);
+});

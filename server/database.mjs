@@ -41,6 +41,19 @@ export function openDatabase(file){
   if(consolidateLebak(before.state)){const after=encode(before.state);db.prepare('UPDATE state SET body=?,revision=revision+1 WHERE id=1').run(after);appendAudit(db,'system','migration.warehouse-lebak',before.revision+1,old,after);}
   db.prepare('INSERT INTO schema_migrations VALUES(5,?)').run(new Date().toISOString());
  }
+ if(!db.prepare('SELECT version FROM schema_migrations WHERE version=6').get()){
+  const before=readState(db),old=encode(before.state),created=new Map();
+  for(const row of db.prepare("SELECT at,before_value,after_value FROM audit WHERE action IN ('product.save','product.delete') ORDER BY seq").all()){
+   const previous=JSON.parse(row.before_value||'{}'),next=JSON.parse(row.after_value||'{}');
+   const ids=new Set((previous.products??[]).map(p=>p.sku)),remaining=new Set((next.products??[]).map(p=>p.sku));
+   for(const sku of ids)if(!remaining.has(sku))created.delete(sku);
+   for(const p of next.products??[])if(!ids.has(p.sku))created.set(p.sku,row.at);
+  }
+  for(const product of before.state.products)if(!product.createdAt&&created.has(product.sku))product.createdAt=created.get(product.sku);
+  before.state.newArrivalSkus=[];
+  const after=encode(before.state);if(after!==old){db.prepare('UPDATE state SET body=?,revision=revision+1 WHERE id=1').run(after);appendAudit(db,'system','migration.automatic-arrivals',before.revision+1,old,after);}
+  db.prepare('INSERT INTO schema_migrations VALUES(6,?)').run(new Date().toISOString());
+ }
  db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');db.close();throw e;}
  return db;
 }
