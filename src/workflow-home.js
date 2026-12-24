@@ -3,7 +3,7 @@ import {canAccessPage} from './workspace-access.js';
 const lanes = [
   {title:'Customer', tone:'blue', steps:[
     ['▤','Sales Order','Sales','Sales · pilih customer dan opsi invoice'],
-    ['◫','Alokasi stok','Sales','Otomatis · cek tiga gudang dan buat draft PO jika kurang'],
+    ['◫','Alokasi stok','Sales','Otomatis · cek Gudang Lebak dan buat draft PO jika kurang'],
     ['▧','Invoice & pengiriman','Sales','Admin 2 · price level, diskon, dan pengeluaran stok','admin2'],
     ['↙','Terima pembayaran','Payments','Admin 2 · catat pembayaran piutang'],
   ], shortcuts:[
@@ -19,7 +19,7 @@ const lanes = [
     ['↶','Retur vendor','Purchasing','Admin 1 · kurangi stok dan tagihan','admin1'],
   ]},
   {title:'Persediaan & perusahaan', tone:'gold', shortcuts:[
-    ['◫','Master SKU','Inventory','Produk, foto, dan stok tiga gudang'],
+    ['◫','Master SKU','Inventory','Produk, foto, dan stok Gudang Lebak'],
     ['▤','Chart of Accounts','Accounting','Daftar akun dan pelacakan PPN'],
     ['▥','Reports','Reports','Keuangan, umur piutang/utang, valuasi, dan stok opname'],
   ]},

@@ -5,7 +5,7 @@ import {recordSupplierResponse,filterLossSales,summarizeLossSales,lossSalesCsv} 
 function setup(){
  const s={products:[{sku:'A',name:'Kaos',size:'M',color:'Putih',purchasePrice:30},{sku:'B',name:'Kemeja',size:'L',color:'Hitam',purchasePrice:80}],balances:[{sku:'A',warehouseId:'lebak',quantityPcs:2}],orders:[],purchaseOrders:[],reservations:[],responses:[],bills:[],lossSales:[]};
  const o=submitOrder(s,{customer:'Toko',salesperson:'Sales',address:'Alamat',deliveryDate:'2026-11-01',lines:[{sku:'A',qty:12,unit:'pcs',price:50},{sku:'B',qty:5,unit:'pcs',price:100}]},'sales');
- reviewOrder(s,o.id,'admin1');const po=createPurchaseOrder(s,o.id,{supplier:'Vendor',warehouseId:'besar'},'admin1');readyPurchaseOrder(s,po.id,'admin1');return {s,o,po};
+ reviewOrder(s,o.id,'admin1');const po=createPurchaseOrder(s,o.id,{supplier:'Vendor',warehouseId:'lebak'},'admin1');readyPurchaseOrder(s,po.id,'admin1');return {s,o,po};
 }
 const response=(a=6,b=0)=>({responseDate:'2026-10-28',billReference:'INV-001',final:true,lines:[{sku:'A',fulfilledPcs:String(a),price:'35',reason:a<10?'Stok supplier habis':''},{sku:'B',fulfilledPcs:String(b),price:'80',reason:b<5?'Size tidak tersedia':''}]});
 test('partial fulfillment bills only supplied qty and records linked, price-snapshotted lost demand',()=>{
@@ -31,5 +31,5 @@ test('report filters, aggregates and CSV use only confirmed losses, never pendin
  const {s,po}=setup();assert.equal(summarizeLossSales(s.lossSales).quantityPcs,0n);recordSupplierResponse(s,po.id,response(),'admin1');
  const filtered=filterLossSales(s.lossSales,{start:'2026-10-28',end:'2026-10-28',supplier:'VEN',customer:'tok',sku:'A'});assert.equal(filtered.length,1);assert.equal(filterLossSales(s.lossSales,{start:'2026-10-29'}).length,0);
  const sum=summarizeLossSales(s.lossSales);assert.equal(sum.quantityPcs,9n);assert.equal(sum.potentialRevenue,700n);assert.equal(sum.orderCount,1);assert.equal(sum.skuCount,2);assert.equal(sum.groups[0].sku,'B');
- const csv=lossSalesCsv([{...filtered[0],customer:'=SUM(1,2)',reason:'Tidak ada, "habis"\nkonfirmasi'}]);assert.ok(csv.includes('"\'=SUM(1,2)"'));assert.ok(csv.includes('"Tidak ada, ""habis""\nkonfirmasi"'));assert.ok(csv.includes(po.orderId));assert.ok(csv.includes('Gudang Besar'));
+ const csv=lossSalesCsv([{...filtered[0],customer:'=SUM(1,2)',reason:'Tidak ada, "habis"\nkonfirmasi'}]);assert.ok(csv.includes('"\'=SUM(1,2)"'));assert.ok(csv.includes('"Tidak ada, ""habis""\nkonfirmasi"'));assert.ok(csv.includes(po.orderId));assert.ok(csv.includes('Gudang Lebak'));
 });

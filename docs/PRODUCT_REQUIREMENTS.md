@@ -168,3 +168,9 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Sales memilih tempo Cash/Net 14/Net 30/Net 60 (awalnya mengikuti customer), opsi invoice A/B dan diskon 0–100% maksimal dua desimal. Nilai ini tersimpan pada SO dan menjadi nilai awal draft invoice Admin 2; tempo SO menentukan jatuh tempo invoice dan diskon SO dipakai jika penerbitan tidak memberi override.
 - Opsi A/B tetap ditentukan oleh Sales, harga katalog ditentukan server, otorisasi invoice tetap Admin 2. Harga SO asli tidak diubah oleh diskon; diskon diterapkan sekali ketika invoice diposting.
 - Save tetap menyimpan SO secara atomik, mengecek seluruh gudang, serta membuat draft PO hanya untuk kekurangan. Metadata baru kompatibel dengan SO lama tanpa migrasi data.
+
+## Gudang tunggal — Gudang Lebak
+- Gudang Lebak (id lebak) adalah satu-satunya gudang operasional. Kediri dan Besar tidak tersedia pada form, validasi, PO, penerimaan, invoice, retur atau pengecekan stok SO baru.
+- Migrasi versi 5 menggabungkan stok per SKU dan reservasi ke Lebak tanpa mengubah total pcs maupun nilai persediaan. Target draft PO dan retur supplier belum disetujui dialihkan ke Lebak.
+- Riwayat dokumen terposting, jurnal dan audit lama dipertahankan. Perpindahan saldo gudang dicatat sebagai mutasi penggabungan dan audit migrasi, bukan penjualan/pembelian baru.
+- Migrasi atomik dan hanya sekali. Backup database lokal dibuat sebelum penerapan. Data demo baru juga menggunakan Lebak saja.

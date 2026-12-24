@@ -10,9 +10,9 @@ export const demoStore = {
     { sku:'BLS-CRM-M', name:'Blouse Krem', size:'M', color:'Krem', purchasePrice:65000, sellingPrice:85000, unit:'lusin', preferredVendor:'Vendor Demo Sandang' },
     { sku:'CLN-GRY-L', name:'Celana Abu', size:'L', color:'Abu-abu', purchasePrice:95000, sellingPrice:124000, unit:'pcs', preferredVendor:'Vendor Demo Tekstil' },
   ],
-  balances: [{sku:'OXF-BLK-XL',warehouseId:'lebak',quantityPcs:120},{sku:'OXF-BLK-XL',warehouseId:'kediri',quantityPcs:24},{sku:'TSH-WHT-M',warehouseId:'lebak',quantityPcs:200},
-    {sku:'DRS-NVY-L',warehouseId:'besar',quantityPcs:36},
-    {sku:'BLS-CRM-M',warehouseId:'kediri',quantityPcs:48},
+  balances: [{sku:'OXF-BLK-XL',warehouseId:'lebak',quantityPcs:144},{sku:'TSH-WHT-M',warehouseId:'lebak',quantityPcs:200},
+    {sku:'DRS-NVY-L',warehouseId:'lebak',quantityPcs:36},
+    {sku:'BLS-CRM-M',warehouseId:'lebak',quantityPcs:48},
   ],
   customers: [
     {name:'Toko Demo Lebak',salesperson:'Doni',terms:'Cash',geography:'Jawa',billingAddress:'Alamat tagihan contoh, Lebak',shippingAddress:'Alamat kirim contoh, Lebak',expeditionAddress:'Agen ekspedisi contoh, Lebak',active:true},

@@ -14,6 +14,6 @@ test('required fields, duplicates, prices and warehouses validate before inserti
   for(const price of ['-1','1.5','NaN','9007199254740992']) assert.ok(validateSku({...valid,purchasePrice:price}).errors.purchasePrice);
 });
 test('warehouse balances remain separate and totals are derived',()=>{
-  const balances=[{sku:'A',warehouseId:'lebak',quantityPcs:24},{sku:'A',warehouseId:'kediri',quantityPcs:12},{sku:'B',warehouseId:'lebak',quantityPcs:200}];
+  const balances=[{sku:'A',warehouseId:'lebak',quantityPcs:24},{sku:'A',warehouseId:'lebak',quantityPcs:12},{sku:'B',warehouseId:'lebak',quantityPcs:200}];
   assert.equal(totalPcs({sku:'A'},balances),36); assert.equal(totalPcs({sku:'C'},balances),0);
 });

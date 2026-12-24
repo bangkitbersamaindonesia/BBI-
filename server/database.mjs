@@ -1,3 +1,4 @@
+import {consolidateLebak} from '../src/warehouse-consolidation.js';
 import {DatabaseSync, backup} from 'node:sqlite';
 import {mkdirSync,readFileSync,chmodSync} from 'node:fs';
 import {dirname,resolve} from 'node:path';
@@ -34,6 +35,11 @@ export function openDatabase(file){
    appendAudit(db,'system','migration.supplier-write-off-account',before.revision+1,old,after);
   }
   db.prepare('INSERT INTO schema_migrations VALUES(4,?)').run(new Date().toISOString());
+ }
+ if(!db.prepare('SELECT version FROM schema_migrations WHERE version=5').get()){
+  const before=readState(db),old=encode(before.state);
+  if(consolidateLebak(before.state)){const after=encode(before.state);db.prepare('UPDATE state SET body=?,revision=revision+1 WHERE id=1').run(after);appendAudit(db,'system','migration.warehouse-lebak',before.revision+1,old,after);}
+  db.prepare('INSERT INTO schema_migrations VALUES(5,?)').run(new Date().toISOString());
  }
  db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');db.close();throw e;}
  return db;
