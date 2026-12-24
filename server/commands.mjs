@@ -55,7 +55,7 @@ export function applyCommand(state,user,action,input){
   const customer=state.customers.find(c=>c.name===input.customer&&c.active!==false);if(!customer)throw failure('Pilih customer aktif.');
   const owner=user.role==='sales'?user.name:customer.salesperson;if(!owner||customer.salesperson!==owner)throw failure('Customer bukan milik Sales ini.',403);
   const data={...input,customerFromCenter:true,salesOwner:owner,salesperson:owner,pricePerUnit:true};
-  // Sales prices come from the catalogue. Invoice price level/discount remains Admin 2's responsibility.
+  // Sales prices come from the catalogue; SO terms and discount seed the Admin 2 invoice draft.
   data.lines=(input.lines??[]).map(l=>{const unit=l.unit??'pcs';if(!Object.hasOwn(UNITS,unit))throw failure('Satuan tidak valid.');const product=state.products.find(p=>p.sku===l.sku);return {...l,unit,price:product?String(BigInt(product.sellingPrice)*BigInt(UNITS[unit])):''};});
   if(action==='so.edit'&&!state.orders.some(o=>o.id===input.id&&o.salesperson===owner))throw failure('SO bukan milik Sales ini.',403);
   result=action==='so.create'?submitSalesWorkflow(state,data,'sales'):editSalesWorkflow(state,input.id,data,'sales');break;

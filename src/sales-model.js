@@ -1,4 +1,5 @@
 import { toPcs, UNITS, WAREHOUSES } from './sku-model.js';
+import {previewInvoiceAmounts} from './invoice-preview-model.js';
 function requireRole(role, expected) { if (role !== expected) throw new Error(`Langkah ini untuk ${expected === 'sales' ? 'Sales' : 'Admin 1'}.`); }
 const text = value => String(value ?? '').trim();
 export function salesLineAmounts(qty, unit, rawPrice, perUnit = false) {
@@ -37,6 +38,10 @@ export function submitOrder(store, input, role, existing = null) {
   if (input.customerFromCenter && !['Doni','Lutfi','Dipa'].includes(text(input.salesperson))) {
     throw Error('Pilih Sales Doni, Lutfi, atau Dipa.');
   }
+  const paymentTerms=input.paymentTerms??existing?.paymentTerms??store.customers?.find(c=>c.name===input.customer)?.terms??'Cash';
+  if(!['Cash','Net 14','Net 30','Net 60'].includes(paymentTerms))throw Error('Pilih Cash / Tempo yang valid.');
+  const discountPercent=previewInvoiceAmounts({lines:[]},[],input.discountPercent??existing?.discountPercent??'0').percent;
+  if([input.notes2,input.expedition].some(v=>text(v).length>500))throw Error('Note dan ekspedisi maksimal 500 karakter.');
   const letterhead = input.letterhead ?? 'B';
   if (!['A','B'].includes(letterhead)) throw Error('Pilih opsi invoice A atau B.');
   if (!text(input.customer) || !text(input.salesperson) || !text(input.address)) throw new Error('Pelanggan, nama sales, dan alamat kirim wajib diisi.');
@@ -56,7 +61,7 @@ export function submitOrder(store, input, role, existing = null) {
     return {sku:product.sku,name:product.name,size:product.size,color:product.color,qty:String(line.qty),unit:line.unit,...amounts};
   });
   const date = existing?.date ?? salesOrderDate();
-  const order = {id:existing?.id ?? nextSalesOrderNumber([...store.orders,...(store.deletedOrders ?? [])],date),date,customer:text(input.customer),salesperson:text(input.salesperson),address:text(input.address),expeditionAddress:text(input.expeditionAddress),deliveryDate:input.deliveryDate,letterhead,notes:text(input.notes),lines,total,status:'Menunggu Admin 1',history:[{action:'Diajukan sales',at:new Date().toISOString()}]};
+  const order = {id:existing?.id ?? nextSalesOrderNumber([...store.orders,...(store.deletedOrders ?? [])],date),date,customer:text(input.customer),salesperson:text(input.salesperson),address:text(input.address),expeditionAddress:text(input.expeditionAddress),deliveryDate:input.deliveryDate,letterhead,paymentTerms,discountPercent,expedition:text(input.expedition),notes2:text(input.notes2),notes:text(input.notes),lines,total,status:'Menunggu Admin 1',history:[{action:'Diajukan sales',at:new Date().toISOString()}]};
   store.orders.push(order); return order;
 }
 export function availablePcs(store, sku, warehouseId) {

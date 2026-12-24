@@ -10,7 +10,7 @@ export function issueCustomerInvoice(store,orderId,input,role){
  const letterhead = order.letterhead ?? 'B';
  if (!['A','B'].includes(letterhead)) throw Error('Opsi invoice Sales Order tidak valid.');
  const seen=new Set();const grossLines=input.lines.map(raw=>{const p=copy.products.find(p=>p.sku===raw.sku);if(!p||seen.has(raw.sku))throw Error('Pilih SKU valid tanpa duplikat.');seen.add(raw.sku);const qty=String(raw.quantityPcs);const price=String(raw.price!==undefined?raw.price:invoicePriceQuote(copy,orderId,p.sku,input.priceLevel??'R',input.date).price);if(!/^\d+$/.test(qty)||!Number.isSafeInteger(Number(qty))||Number(qty)<=0||!/^\d+$/.test(price)||!Number.isSafeInteger(Number(price)))throw Error('Qty harus pcs bulat positif dan harga rupiah bulat tidak negatif.');return {sku:p.sku,price:Number(price),quantityPcs:Number(qty)};});
- const calculated=previewInvoiceAmounts({lines:grossLines},[],input.discountPercent||'0');
+ const calculated=previewInvoiceAmounts({lines:grossLines},[],input.discountPercent??order.discountPercent??'0');
  const sourceLines=structuredClone(order.lines);
  const lines=order.lines.map(sale=>{const chosen=calculated.lines.find(l=>l.sku===sale.sku);if(chosen){sale.price=Number(chosen.discountedPrice);sale.subtotal=sale.quantityPcs*sale.price;}return {sku:sale.sku,originalPcs:chosen?.quantityPcs??0,substitutePcs:0,reason:chosen?.quantityPcs===sale.quantityPcs?'':'Disesuaikan Admin 2 pada draft invoice'};});
  const additionalLines=calculated.lines.filter(l=>!order.lines.some(s=>s.sku===l.sku)).map(l=>({sku:l.sku,quantityPcs:l.quantityPcs,price:Number(l.discountedPrice)}));
@@ -19,8 +19,9 @@ export function issueCustomerInvoice(store,orderId,input,role){
  order.lines=sourceLines;
  const invoice=result.invoice;
  const customer=copy.customers?.find(c=>c.name===order.customer);
- const dueDate=paymentDueDate(invoice.date,customer?.terms);
+ const dueDate=paymentDueDate(invoice.date,order.paymentTerms??customer?.terms);
  if(dueDate)invoice.dueDate=dueDate;
+ invoice.paymentTerms=order.paymentTerms??customer?.terms;
  invoice.lines=invoice.lines.map(l=>({...l,grossPrice:grossLines.find(g=>g.sku===l.sku).price,...(input.priceLevel!==undefined?{pricingReference:invoicePriceQuote(copy,orderId,l.sku,input.priceLevel,input.date),priceOverridden:grossLines.find(g=>g.sku===l.sku).price!==invoicePriceQuote(copy,orderId,l.sku,input.priceLevel,input.date).price}:{})}));
  if(input.priceLevel!==undefined)invoice.priceLevel=input.priceLevel;
  invoice.warehouseId='lebak';invoice.authorizedBy='Admin 2';invoice.authorizedAt=new Date().toISOString();

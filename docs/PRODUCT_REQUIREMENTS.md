@@ -160,3 +160,11 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Pembuatan dan login user tidak memerlukan email atau kecocokan email Cloudflare. Login ERP menggunakan username dan password.
 - HTTPS tetap wajib pada mode production. Cloudflare Access opsional: kosongkan kedua CF_ACCESS_ISSUER dan CF_ACCESS_AUD untuk memakai login ERP tanpa Access. Jika salah satu diisi, keduanya wajib; token tetap diverifikasi ketika Access diaktifkan.
 - Menggantikan persyaratan email individual/Access wajib dan panjang password 14 karakter pada dokumentasi sebelumnya. Tidak mengubah hak akses role, CSRF, pembatasan percobaan login, atau audit.
+
+## Nota Order untuk Sales
+- Form SO mengikuti contoh nota kertas: identitas BBI Surabaya, nomor/tanggal, Cash/Tempo, Ekspedisi, Note 1/2, identitas toko/customer, alamat, Telp/WA, serta tanda nama Pemesan dan Sales Marketing.
+- Artikel / Nama Barang dan Jumlah Barang ditampilkan dalam dua tabel berdampingan pada layar lebar dan satu kolom pada HP. Satuan pcs/lusin/kodi/gros tetap dinormalisasi ke pcs.
+- Harga dan ringkasan nominal disembunyikan secara default. Checkbox Tampilkan Harga menampilkannya; cetak/PDF nota mengikuti pilihan tersebut. Daftar SO Sales juga menyembunyikan nominal.
+- Sales memilih tempo Cash/Net 14/Net 30/Net 60 (awalnya mengikuti customer), opsi invoice A/B dan diskon 0–100% maksimal dua desimal. Nilai ini tersimpan pada SO dan menjadi nilai awal draft invoice Admin 2; tempo SO menentukan jatuh tempo invoice dan diskon SO dipakai jika penerbitan tidak memberi override.
+- Opsi A/B tetap ditentukan oleh Sales, harga katalog ditentukan server, otorisasi invoice tetap Admin 2. Harga SO asli tidak diubah oleh diskon; diskon diterapkan sekali ketika invoice diposting.
+- Save tetap menyimpan SO secara atomik, mengecek seluruh gudang, serta membuat draft PO hanya untuk kekurangan. Metadata baru kompatibel dengan SO lama tanpa migrasi data.
