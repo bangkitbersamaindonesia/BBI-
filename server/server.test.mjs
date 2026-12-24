@@ -20,7 +20,7 @@ async function fixture(file=':memory:'){
  for(const [username,name,role]of [['doni','Doni','sales'],['lutfi','Lutfi','sales'],['admin1','Admin 1','admin1'],['admin2','Admin 2','admin2'],['admin3','Admin 3','admin3'],['super','Admin Super','superadmin']])await saveUser(db,{username,name,role,password,email:username+'@example.com'},'test');
  const app=createApp(db,config);
  const login=async username=>{const r=await request(app,'/api/login',{method:'POST',input:{username,password}});assert.equal(r.status,200,encode(r.body));return {cookie:r.headers['set-cookie'].split(';')[0],'x-csrf-token':r.body.csrf};};
- const command=async(headers,action,input,extra={})=>request(app,'/api/command',{method:'POST',headers,input:{revision:readState(db).revision,requestId:'request-'+String(++sequence).padStart(16,'0'),action,input,...extra}});
+ const command=async(headers,action,input,extra={})=>request(app,'/api/command',{method:'POST',headers,input:{revision:readState(db).revision,requestId:'request-'+String(++sequence).padStart(16,'0'),action,input:action==='invoice.issue'?{paymentAccountChoice:'DANNY',...input}:input,...extra}});
  return {db,app,login,command};
 }
 test('password hashing and production configuration fail closed',async()=>{

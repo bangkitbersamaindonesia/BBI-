@@ -1,3 +1,4 @@
+import {invoiceBank} from '../server/public/invoice-bank.js';
 import {paymentDueDate} from './payment-due-date.js';
 import {invoicePriceQuote} from './invoice-pricing.js';
 import { dispatchCustomerOrder } from './fulfillment-model.js';
@@ -9,6 +10,7 @@ export function issueCustomerInvoice(store,orderId,input,role){
  const copy=structuredClone(store);const order=copy.orders.find(o=>o.id===orderId);if(!order)throw Error('SO tidak ditemukan.');
  const letterhead = order.letterhead ?? 'B';
  if (!['A','B'].includes(letterhead)) throw Error('Opsi invoice Sales Order tidak valid.');
+ const paymentBank=invoiceBank(letterhead,input.paymentAccountChoice);
  const seen=new Set();const grossLines=input.lines.map(raw=>{const p=copy.products.find(p=>p.sku===raw.sku);if(!p||seen.has(raw.sku))throw Error('Pilih SKU valid tanpa duplikat.');seen.add(raw.sku);const qty=String(raw.quantityPcs);const price=String(raw.price!==undefined?raw.price:invoicePriceQuote(copy,orderId,p.sku,input.priceLevel??'R',input.date).price);if(!/^\d+$/.test(qty)||!Number.isSafeInteger(Number(qty))||Number(qty)<=0||!/^\d+$/.test(price)||!Number.isSafeInteger(Number(price)))throw Error('Qty harus pcs bulat positif dan harga rupiah bulat tidak negatif.');return {sku:p.sku,price:Number(price),quantityPcs:Number(qty)};});
  const calculated=previewInvoiceAmounts({lines:grossLines},[],input.discountPercent??order.discountPercent??'0');
  const sourceLines=structuredClone(order.lines);
@@ -17,7 +19,7 @@ export function issueCustomerInvoice(store,orderId,input,role){
  const result=dispatchCustomerOrder(copy,orderId,{warehouseId:'lebak',allowInvoiceEdits:true,date:input.date,final:input.final===true,customerApproved:input.customerApproved===true,lines,additionalLines},'admin1');
  if(!result.invoice)throw Error('Tidak ada barang untuk invoice.');
  order.lines=sourceLines;
- const invoice=result.invoice;
+ const invoice=result.invoice;invoice.paymentBank=paymentBank;if(letterhead==='B')invoice.paymentAccountChoice=input.paymentAccountChoice;
  const customer=copy.customers?.find(c=>c.name===order.customer);
  const dueDate=paymentDueDate(invoice.date,order.paymentTerms??customer?.terms);
  if(dueDate)invoice.dueDate=dueDate;
