@@ -161,3 +161,12 @@ Sesuaikan juga path database dan akun pada layanan backup sebelum mengaktifkan t
 ### Login tanpa email / Cloudflare Access
 Login ERP memakai username dan password (wajib diisi, maksimal 256 karakter; tidak wajib 14 karakter). Email tidak dibutuhkan pada form Users atau perintah user.
 Untuk production dengan login ERP saja, gunakan HTTPS APP_ORIGIN dan hapus/kosongkan CF_ACCESS_ISSUER serta CF_ACCESS_AUD. Cloudflare Tunnel tetap dapat dipakai untuk meneruskan trafik HTTPS. Jika memilih lapisan tambahan Access, isi kedua variabel tersebut; langkah konfigurasi Access di atas hanya berlaku untuk mode tambahan ini. Token Access valid tidak menggantikan password ERP.
+
+## Katalog offline di gadget sales
+1. Buka alamat ERP HTTPS yang sama di Chrome/Safari gadget sales, lalu login sebagai sales.
+2. Di SKU Center, tekan **Update SKU**. Tunggu pesan bahwa katalog dan foto tersimpan.
+3. Tekan **Buka katalog offline** dan simpan alamat tersebut sebagai bookmark. Setelah unduhan pertama berhasil, halaman dapat dibuka tanpa internet. Update SKU berikutnya perlu koneksi dan sesi login aktif.
+4. Pengunduhan berlaku per gadget/browser/alamat ERP. Perubahan SKU/harga/foto serta penghapusan SKU tercermin setelah Update SKU berhasil. Salinan lama tetap tersedia jika unduhan gagal.
+5. Logout menghapus salinan lokal; login dan Update SKU kembali sebelum penggunaan offline berikutnya. Jangan hapus data situs atau memakai mode privat jika ingin katalog tetap tersimpan. Browser dapat membersihkan data saat ruang perangkat habis.
+
+Server harus menyajikan `/catalog-sw.js` dan aset `/offline-catalog.*` serta `/offline-store.js` melalui HTTPS produksi. Service worker hanya menyimpan halaman katalog offline; API dan foto privat tidak di-cache sebagai respons HTTP. Foto katalog disimpan dalam IndexedDB setelah diunduh dengan sesi sales. Cloudflare Tunnel tidak memerlukan pengaturan cache khusus; gunakan alamat HTTPS produksi yang tetap.

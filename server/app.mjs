@@ -1,3 +1,4 @@
+import {salesOfflineCatalog} from './catalog.mjs';
 import http from 'node:http';
 import {financialStatement} from './financial-statements.mjs';
 import {returnWorkspace} from './return-workspace.mjs';
@@ -15,7 +16,7 @@ import {apAgingSummary} from '../src/ap-aging-model.js';
 import {averagePayDetail} from './average-pay-detail.mjs';
 import {salesReport} from '../src/sales-report-model.js';
 import {documentBalance} from '../src/payments-model.js';
-const assets=new Map([['/invoice-bank.js',['invoice-bank.js','text/javascript; charset=utf-8']],['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/sales-order-form.js',['sales-order-form.js','text/javascript; charset=utf-8']],['/average-pay-report.js',['average-pay-report.js','text/javascript; charset=utf-8']],['/ar-aging-report.js',['ar-aging-report.js','text/javascript; charset=utf-8']],['/po-print.js',['po-print.js','text/javascript; charset=utf-8']],['/returns.js',['returns.js','text/javascript; charset=utf-8']],['/app.css',['app.css','text/css; charset=utf-8']]]);
+const assets=new Map([['/offline-store.js',['offline-store.js','text/javascript; charset=utf-8']],['/offline-catalog.html',['offline-catalog.html','text/html; charset=utf-8']],['/offline-catalog.css',['offline-catalog.css','text/css; charset=utf-8']],['/offline-catalog.js',['offline-catalog.js','text/javascript; charset=utf-8']],['/catalog-sw.js',['catalog-sw.js','text/javascript; charset=utf-8']],['/invoice-bank.js',['invoice-bank.js','text/javascript; charset=utf-8']],['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/sales-order-form.js',['sales-order-form.js','text/javascript; charset=utf-8']],['/average-pay-report.js',['average-pay-report.js','text/javascript; charset=utf-8']],['/ar-aging-report.js',['ar-aging-report.js','text/javascript; charset=utf-8']],['/po-print.js',['po-print.js','text/javascript; charset=utf-8']],['/returns.js',['returns.js','text/javascript; charset=utf-8']],['/app.css',['app.css','text/css; charset=utf-8']]]);
 export async function body(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>450000)throw failure('Unggahan / permintaan terlalu besar.',413);chunks.push(chunk);}try{return JSON.parse(Buffer.concat(chunks).toString());}catch{throw failure('Format permintaan tidak valid.');}}
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(encode(data));}
 function requireSession(db,req,access){const row=sessionFor(db,req.headers.cookie);if(!row)throw failure('Silakan login kembali.',401);return row;}
@@ -43,7 +44,7 @@ export function createApp(db,config=configuration(),options={}){
  const validateAccess=cloudflareValidator(config,options.fetcher);
  const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Frame-Options','DENY');res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()');
-  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
   if(config.production)res.setHeader('Strict-Transport-Security','max-age=31536000');
   try{
    const url=new URL(req.url,config.origin),path=url.pathname;
@@ -81,6 +82,11 @@ export function createApp(db,config=configuration(),options={}){
     const {state}=readState(db),order=state.orders.find(o=>o.id===url.searchParams.get('orderId'));if(!order)throw failure('SO tidak ditemukan.',404);
     const date=url.searchParams.get('date')??new Date().toISOString().slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date)))throw failure('Tanggal invoice tidak valid.');const level=url.searchParams.get('level')??'R';
     send(res,200,{...draftInvoicePricing(state,order,level,date),products:state.products.map(p=>({sku:p.sku,...invoicePriceQuote(state,order.id,p.sku,level,date)}))});return;
+   }
+   if(path==='/api/offline-catalog'&&req.method==='GET'){
+    if(user.role!=='sales')throw failure('Katalog offline hanya untuk sales.',403);
+    const attachments=db.prepare("SELECT id,owner_type,owner_id,slot FROM attachments WHERE owner_type='product' ORDER BY slot").all();
+    send(res,200,salesOfflineCatalog(readState(db).state,user,attachments));return;
    }
    if(path==='/api/state'&&req.method==='GET'){
     const {revision,state}=readState(db);const users=db.prepare('SELECT id,name,role,active FROM users').all();state.users=users;

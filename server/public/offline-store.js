@@ -1,0 +1,29 @@
+const DB='bbi-sales-catalog-v1';
+function open(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{r.result.createObjectStore('meta');r.result.createObjectStore('products');};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+async function transaction(store,mode,action){const db=await open();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(store,mode);let result;const request=action(tx.objectStore(store));if(request)request.onsuccess=()=>result=request.result;tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??Error('Penyimpanan dibatalkan.'));});}finally{db.close();}}
+export const offlineManifest=()=>transaction('meta','readonly',s=>s.get('active'));
+export const offlineProduct=(generation,sku)=>transaction('products','readonly',s=>s.get(generation+':'+sku));
+async function removeGeneration(generation){await transaction('products','readwrite',store=>{const r=store.openCursor();r.onsuccess=()=>{const cursor=r.result;if(cursor){if(String(cursor.key).startsWith(generation+':'))cursor.delete();cursor.continue();}};});}
+function announce(){if('BroadcastChannel' in globalThis){const channel=new BroadcastChannel('bbi-catalog');channel.postMessage('changed');channel.close();}}
+async function clearStore(){await transaction('meta','readwrite',s=>s.clear());await transaction('products','readwrite',s=>s.clear());announce();}
+async function json(path){const response=await fetch(path,{cache:'no-store'});if(!response.ok){const error=Error(response.status===401?'Sesi berakhir. Login kembali untuk Update SKU.':'Update SKU gagal ('+response.status+').');error.status=response.status;throw error;}return response.json();}
+async function update(progress=()=>{}){
+ if(!isSecureContext||!('serviceWorker' in navigator)||!('indexedDB' in globalThis))throw Error('Katalog offline memerlukan HTTPS atau localhost dan browser yang mendukung penyimpanan lokal.');
+ await navigator.serviceWorker.register('/catalog-sw.js');let timer;try{await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Persiapan offline gagal. Pastikan koneksi aktif lalu coba lagi.')),20000);})]);}finally{clearTimeout(timer);}
+ const data=await json('/api/offline-catalog');const previous=await offlineManifest();
+ if(previous&&previous.owner.id!==data.owner.id)await clearStore();
+ const generation=crypto.randomUUID();let count=0;
+ try{
+  for(const product of data.products){const photos=[];for(const photo of product.photos){const response=await fetch('/api/attachments/'+encodeURIComponent(photo.id),{cache:'no-store'});if(!response.ok||!response.headers.get('content-type')?.startsWith('image/'))throw Error('Foto '+product.sku+' gagal diunduh. Coba Update SKU lagi.');photos.push({slot:photo.slot,blob:await response.blob()});}await transaction('products','readwrite',s=>s.put({...product,photos},generation+':'+product.sku));progress(++count,data.products.length);}
+  const session=await json('/api/me');if(session.user.role!=='sales'||session.user.id!==data.owner.id)throw Error('Akun berubah. Login kembali sebelum Update SKU.');
+  const manifest={...data,generation,products:data.products.map(({photos,...p})=>p)};
+  await transaction('meta','readwrite',s=>s.put(manifest,'active'));
+  if(previous)await removeGeneration(previous.generation);announce();navigator.storage?.persist?.().catch(()=>{});return manifest;
+ }catch(error){await removeGeneration(generation).catch(()=>{});throw error;}
+}
+
+const exclusive=action=>navigator.locks?navigator.locks.request("bbi-catalog-update",action):action();
+export const clearOfflineCatalog=()=>exclusive(clearStore);
+export const updateOfflineCatalog=progress=>exclusive(()=>update(progress));
+export const pendingOfflineLogout=()=>transaction('meta','readonly',s=>s.get('pendingLogout'));
+export const setPendingOfflineLogout=value=>transaction('meta','readwrite',s=>value?s.put(true,'pendingLogout'):s.delete('pendingLogout'));

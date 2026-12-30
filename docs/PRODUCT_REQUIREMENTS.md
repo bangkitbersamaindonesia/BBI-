@@ -180,3 +180,10 @@ SKU Center memakai tanggal penambahan SKU (waktu Asia/Jakarta), selama hari ke-0
 
 ### Rekening invoice opsi B
 Admin 2 wajib memilih rekening sebelum menerbitkan invoice opsi B: DANNY (rekening lama 3637-222-999) atau HERRY (BCA, 0334374170, HERRY TJANDRA). Detail rekening disalin ke invoice saat terbit agar cetakan historis tidak berubah. Invoice opsi B lama tanpa pilihan tetap memakai DANNY. Opsi A tetap menggunakan rekening perusahaan. Ini adalah rekening tujuan yang tercetak; penerimaan pembayaran tetap memilih akun bank pada form pembayaran.
+
+### Katalog SKU offline untuk sales
+- Sales memilih Update SKU saat online untuk menyimpan SKU, nama, size/warna, harga jual dan hingga 6 foto per SKU di IndexedDB browser perangkat. Tidak menyimpan harga beli, kredensial, customer, SO, atau data keuangan.
+- Endpoint katalog memerlukan sesi aktif role sales. Update mengganti snapshot hanya setelah seluruh SKU/foto berhasil diunduh dan identitas sesi diperiksa ulang. Kegagalan unduh/kuota menyisakan katalog sebelumnya. Update dan logout antar-tab diserialkan bila Web Locks tersedia.
+- Halaman /offline-catalog.html dan asetnya disimpan service worker; jika server tidak dapat dijangkau saat membuka alamat ERP, yang tampil hanya katalog offline. Respons API dan lampiran privat tidak dimasukkan ke cache service worker. Foto berada dalam snapshot katalog lokal.
+- Logout menghapus katalog dari browser. Logout saat offline juga menandai sesi untuk ditutup ke server saat ERP kembali online. Masuk dengan akun lain atau role non-sales menghapus salinan sales sebelumnya.
+- Memerlukan HTTPS produksi atau localhost, browser dengan service worker/IndexedDB, dan ruang penyimpanan cukup. Update dilakukan per perangkat dan per alamat ERP. Browser mode privat/penghapusan data situs dapat menghapus salinan. Bookmark alamat katalog agar mudah dibuka; katalog offline menampilkan waktu update terakhir, pencarian dan halaman 12 SKU.

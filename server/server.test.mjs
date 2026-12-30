@@ -339,3 +339,10 @@ test('new product creation time is server-owned; editing preserves it and manual
  const snapshot=await request(f.app,'/api/state',{headers:await f.login('doni')});assert(snapshot.body.state.newArrivalSkus.includes(input.sku));
  assert.notEqual((await f.command(superuser,'arrival.set',{sku:input.sku,selected:false})).status,200);
 });
+
+test('offline catalogue and shell use sales-only endpoint with no private customer data or cost leakage',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());assert.equal((await request(f.app,'/api/offline-catalog')).status,401);
+ const sales=await f.login('doni'),data=await request(f.app,'/api/offline-catalog',{headers:sales});assert.equal(data.status,200);assert.equal(data.body.owner.name,'Doni');assert.equal(data.body.products.length,5);assert(!encode(data.body).includes('purchasePrice'));assert(!encode(data.body).includes('customers'));
+ for(const username of ['admin1','admin2','admin3','super'])assert.equal((await request(f.app,'/api/offline-catalog',{headers:await f.login(username)})).status,403);
+ for(const path of ['/catalog-sw.js','/offline-store.js','/offline-catalog.html','/offline-catalog.js','/offline-catalog.css']){const r=await request(f.app,path);assert.equal(r.status,200);assert.equal(r.headers['cache-control'],'no-store');}
+});
