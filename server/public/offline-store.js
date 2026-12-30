@@ -8,6 +8,7 @@ function announce(){if('BroadcastChannel' in globalThis){const channel=new Broad
 async function json(path){const response=await fetch(path,{cache:'no-store'});if(!response.ok){const error=Error(response.status===401?'Sesi berakhir. Login kembali untuk Update SKU.':'Update SKU gagal ('+response.status+').');error.status=response.status;throw error;}return response.json();}
 async function update(progress=()=>{}){
  if(!isSecureContext||!('serviceWorker' in navigator)||!('indexedDB' in globalThis))throw Error('Katalog offline memerlukan HTTPS atau localhost dan browser yang mendukung penyimpanan lokal.');
+ if(await pendingOfflineLogout()){const session=await json('/api/me').catch(()=>null);if(session){const response=await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:'{}'});if(!response.ok)throw Error('Silakan buka ERP dan login kembali sebelum Update SKU.');}await setPendingOfflineLogout(false);throw Object.assign(Error('Silakan login sebagai sales sebelum Update SKU.'),{status:401});}
  await navigator.serviceWorker.register('/catalog-sw.js');let timer;try{await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Persiapan offline gagal. Pastikan koneksi aktif lalu coba lagi.')),20000);})]);}finally{clearTimeout(timer);}
  const data=await json('/api/offline-catalog');const previous=await offlineManifest();
  const generation=crypto.randomUUID();let count=0;
@@ -15,14 +16,12 @@ async function update(progress=()=>{}){
   for(const product of data.products){const photos=[];for(const photo of product.photos){const response=await fetch('/api/attachments/'+encodeURIComponent(photo.id),{cache:'no-store'});if(!response.ok||!response.headers.get('content-type')?.startsWith('image/'))throw Error('Foto '+product.sku+' gagal diunduh. Coba Update SKU lagi.');photos.push({slot:photo.slot,blob:await response.blob()});}await transaction('products','readwrite',s=>s.put({...product,photos},generation+':'+product.sku));progress(++count,data.products.length);}
   const session=await json('/api/me');if(session.user.role!=='sales'||session.user.id!==data.owner.id)throw Error('Akun berubah. Login kembali sebelum Update SKU.');
   const manifest={...data,generation,products:data.products.map(({photos,...p})=>p)};
-  await transaction('meta','readwrite',s=>{s.put(manifest,'active');s.put(data.owner.id,'accessOwner');});
+  await transaction('meta','readwrite',s=>{s.put(manifest,'active');});
   if(previous)await removeGeneration(previous.generation);announce();navigator.storage?.persist?.().catch(()=>{});return manifest;
  }catch(error){await removeGeneration(generation).catch(()=>{});throw error;}
 }
 
 const exclusive=action=>navigator.locks?navigator.locks.request("bbi-catalog-update",action):action();
-export const offlineAccessOwner=()=>transaction('meta','readonly',s=>s.get('accessOwner'));
-export const setOfflineAccess=user=>exclusive(async()=>{await transaction('meta','readwrite',s=>user?.role==='sales'?s.put(user.id,'accessOwner'):s.delete('accessOwner'));announce();});
 export const updateOfflineCatalog=progress=>exclusive(()=>update(progress));
 export const pendingOfflineLogout=()=>transaction('meta','readonly',s=>s.get('pendingLogout'));
 export const setPendingOfflineLogout=value=>transaction('meta','readwrite',s=>value?s.put(true,'pendingLogout'):s.delete('pendingLogout'));
