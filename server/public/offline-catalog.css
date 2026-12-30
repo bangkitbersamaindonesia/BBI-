@@ -3,3 +3,5 @@
 #catalog{display:grid;grid-template-columns:1fr;gap:9px}.card{display:grid;grid-template-columns:58px 1fr;gap:14px;align-items:center;padding:12px}.card p{margin:5px 0 0}.sku-photo-icon{width:58px;height:58px;padding:3px;display:grid;place-items:center;background:#edf3fb;font-size:27px}.sku-photo-icon img{width:50px;height:50px;object-fit:contain}.sku-photo-dialog{width:min(90vw,700px);max-height:90vh;border:1px solid #cbd5e1;border-radius:10px;padding:20px}.sku-photo-dialog::backdrop{background:#172b4d99}.sku-photo-dialog h2{font-size:18px}.sku-photo-dialog img{display:block;max-width:100%;max-height:65vh;object-fit:contain;margin:15px auto}
 
 .card{grid-template-columns:22px 58px 1fr}.sku-check{width:20px;height:20px;margin:0;padding:0}.actions:has(#draft-so){margin-bottom:15px}a[hidden]{display:none}
+
+.sku-quantity-controls{display:flex;gap:12px;margin-top:12px}.sku-quantity-controls[hidden]{display:none}.sku-quantity-controls label{font-size:12px}.sku-quantity-controls input,.sku-quantity-controls select{width:88px;padding:9px;margin-top:5px;border:1px solid #b8c6db;border-radius:6px;font-size:14px}

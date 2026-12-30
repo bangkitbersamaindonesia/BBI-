@@ -53,3 +53,5 @@ body.nonexistent>header,.nota-preview nav,.nota-preview #notice,.nota-preview #w
 .sku-photo-dialog{width:min(90vw,700px);max-height:90vh;border:1px solid #cbd5e1;border-radius:10px;padding:20px}.sku-photo-dialog::backdrop{background:#172b4d99}.sku-photo-dialog img.photo{display:block;width:auto;max-width:100%;height:auto;max-height:65vh;object-fit:contain;margin:15px auto}
 
 #catalog input[type=checkbox]{width:20px;height:20px}#catalog:has([data-select-sku]) th:first-child,#catalog:has([data-select-sku]) td:first-child{width:45px}#catalog-draft-so{margin-bottom:14px}
+
+#catalog .sku-order-control{width:72px;min-width:0;padding:7px}#catalog .sku-order-control[hidden]{display:none}#catalog:has([data-select-sku]) td,#catalog:has([data-select-sku]) th{padding:8px}
