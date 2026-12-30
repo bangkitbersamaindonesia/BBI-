@@ -31,6 +31,5 @@ export function deleteProduct(store, sku, user) {
   }
   store.products=store.products.filter(row=>row.sku!==sku);
   store.balances=store.balances.filter(row=>row.sku!==sku);
-  store.newArrivalSkus=(store.newArrivalSkus??[]).filter(value=>value!==sku);
   if(store.costPools)delete store.costPools[sku];
 }

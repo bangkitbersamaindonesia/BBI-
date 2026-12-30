@@ -336,7 +336,7 @@ test('new product creation time is server-owned; editing preserves it and manual
  const created=readState(f.db).state.products.find(p=>p.sku===input.sku).createdAt;assert(created.startsWith(new Date().toISOString().slice(0,10)));
  assert.equal((await f.command(admin,'product.save',{...input,originalSku:input.sku,name:'Updated'})).status,200);
  assert.equal(readState(f.db).state.products.find(p=>p.sku===input.sku).createdAt,created);
- const snapshot=await request(f.app,'/api/state',{headers:await f.login('doni')});assert(snapshot.body.state.newArrivalSkus.includes(input.sku));
+ const snapshot=await request(f.app,'/api/state',{headers:await f.login('doni')});assert.equal('newArrivalSkus' in snapshot.body.state,false);
  assert.notEqual((await f.command(superuser,'arrival.set',{sku:input.sku,selected:false})).status,200);
 });
 
@@ -345,4 +345,10 @@ test('offline catalogue and shell use sales-only endpoint with no private custom
  const sales=await f.login('doni'),data=await request(f.app,'/api/offline-catalog',{headers:sales});assert.equal(data.status,200);assert.equal(data.body.owner.name,'Doni');assert.equal(data.body.products.length,5);assert(!encode(data.body).includes('purchasePrice'));assert(!encode(data.body).includes('customers'));
  for(const username of ['admin1','admin2','admin3','super'])assert.equal((await request(f.app,'/api/offline-catalog',{headers:await f.login(username)})).status,403);
  for(const path of ['/catalog-sw.js','/offline-store.js','/offline-catalog.html','/offline-catalog.js','/offline-catalog.css']){const r=await request(f.app,path);assert.equal(r.status,200);assert.equal(r.headers['cache-control'],'no-store');}
+});
+
+test('removing legacy new-arrival settings is audited once without changing products or journals',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'bbi-remove-arrivals-')),file=join(dir,'test.sqlite');
+ try{let db=openDatabase(file);const state=initialState(true);state.newArrivalSkus=['OXF-BLK-XL'];db.prepare('UPDATE state SET body=? WHERE id=1').run(encode(state));db.exec('DELETE FROM schema_migrations WHERE version=7');const products=encode(state.products),journals=encode(db.prepare('SELECT * FROM journals').all()),auditCount=db.prepare("SELECT count(*) n FROM audit WHERE action='migration.remove-new-arrivals'").get().n;db.close();
+ db=openDatabase(file);assert.equal('newArrivalSkus' in readState(db).state,false);assert.equal(encode(readState(db).state.products),products);assert.equal(encode(db.prepare('SELECT * FROM journals').all()),journals);verifyAudit(db);const once=encode(readState(db));assert.equal(db.prepare("SELECT count(*) n FROM audit WHERE action='migration.remove-new-arrivals'").get().n,auditCount+1);db.close();db=openDatabase(file);assert.equal(encode(readState(db)),once);verifyAudit(db);db.close();}finally{rmSync(dir,{recursive:true,force:true});}
 });

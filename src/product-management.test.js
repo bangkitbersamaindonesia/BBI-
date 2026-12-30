@@ -25,8 +25,6 @@ test('Admin metadata edit preserves stock and deletion rejects referenced or sto
  store.orders.push({lines:[{sku:empty.sku}]});
  assert.throws(()=>deleteProduct(store,empty.sku,user));
  store.orders=[];
- store.newArrivalSkus=[empty.sku];
  deleteProduct(store,empty.sku,user);
  assert.equal(store.products.some(p=>p.sku===empty.sku),false);
- assert.deepEqual(store.newArrivalSkus,[]);
 });

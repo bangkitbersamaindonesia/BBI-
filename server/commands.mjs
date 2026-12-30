@@ -10,7 +10,6 @@ import {saveVendor} from '../src/vendor-center-model.js';
 import {priceForLevel} from '../src/price-level.js';
 import {validateSku,UNITS} from '../src/sku-model.js';
 import {editProduct,deleteProduct} from '../src/product-management.js';
-import {newArrivalSkus} from '../src/new-arrivals-model.js';
 import {financialReport} from '../src/financial-reports-model.js';
 import {purchaseOrderSaved} from './purchase-order-print.mjs';
 import {failure} from './security.mjs';
@@ -102,7 +101,7 @@ function invoiceSettlement(state,i){const b=documentBalance(state,'customer',i.i
 function billSettlement(state,bill){const b=documentBalance(state,'supplier',bill.id);const returnTotal=state.credits.filter(c=>c.type==='supplier'&&c.sourceId===bill.id).reduce((s,c)=>s+BigInt(c.total),0n);return {...bill,returnTotal:returnTotal.toString(),netTotal:(BigInt(bill.total)-returnTotal).toString(),amountDueAfterReturns:b.due.toString(),remaining:b.remaining.toString(),status:b.status};}
 function safeInvoice(i){return {returnTotal:i.returnTotal,netTotal:i.netTotal,amountDueAfterReturns:i.amountDueAfterReturns,remaining:i.remaining,id:i.id,orderId:i.orderId,customer:i.customer,date:i.date,dueDate:i.dueDate,total:i.total,amountDue:i.amountDue,ppn:i.ppn,letterhead:i.letterhead,paymentAccountChoice:i.paymentAccountChoice,paymentBank:i.paymentBank,status:i.status,warehouseId:i.warehouseId,authorizedBy:i.authorizedBy,authorizedAt:i.authorizedAt,discountPercent:i.discountPercent,lines:i.lines.map(l=>({sku:l.sku,name:l.name,quantityPcs:l.quantityPcs,price:l.price,grossPrice:l.grossPrice,subtotal:l.subtotal}))};}
 export function projectState(state,user){
- const result=structuredClone(state);delete result.users;result.newArrivalSkus=newArrivalSkus(state.products);result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
+ const result=structuredClone(state);delete result.users;delete result.newArrivalSkus;result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
  if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>po.status==='Siap dikirim'&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
  if(['admin2','superadmin'].includes(user.role))result.ppnPosition=ppnPaymentPosition(state);
  if(user.role==='superadmin')return result;
@@ -111,11 +110,11 @@ export function projectState(state,user){
  if(user.role==='sales'){
   const orders=state.orders.filter(o=>o.salesperson===user.name),orderIds=new Set(orders.map(o=>o.id));
   const invoices=result.invoices.filter(i=>orderIds.has(i.orderId)).map(safeInvoice),invoiceIds=new Set(invoices.map(i=>i.id));
-  return {products:state.products.map(p=>({sku:p.sku,name:p.name,size:p.size,color:p.color,sellingPrice:p.sellingPrice,unit:p.unit})),newArrivalSkus:result.newArrivalSkus,
+  return {products:state.products.map(p=>({sku:p.sku,name:p.name,size:p.size,color:p.color,sellingPrice:p.sellingPrice,unit:p.unit})),
    customers:state.customers.filter(c=>c.salesperson===user.name).map(({documentPhotos,...c})=>c),orders,invoices,
    returns:state.returns.filter(r=>r.type==='customer'&&invoiceIds.has(r.sourceId)),payments:state.payments.filter(p=>p.type==='customer'&&invoiceIds.has(p.sourceId)).map(({accountId,...p})=>p),credits:state.credits.filter(c=>c.type==='customer'&&invoiceIds.has(c.sourceId)).map(({costReversal,lines,...c})=>c)};
  }
- if(user.role==='admin3')return {returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,checks:state.checks,accounts:result.accounts,balances:state.balances,newArrivalSkus:result.newArrivalSkus};
+ if(user.role==='admin3')return {returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,checks:state.checks,accounts:result.accounts,balances:state.balances};
  if(user.role!=='admin2')delete result.invoices;
  delete result.financialOpenings;delete result.costPools;
  return result;

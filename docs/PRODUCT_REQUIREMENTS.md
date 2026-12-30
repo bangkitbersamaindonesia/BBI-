@@ -175,8 +175,8 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 - Riwayat dokumen terposting, jurnal dan audit lama dipertahankan. Perpindahan saldo gudang dicatat sebagai mutasi penggabungan dan audit migrasi, bukan penjualan/pembelian baru.
 - Migrasi atomik dan hanya sekali. Backup database lokal dibuat sebelum penerapan. Data demo baru juga menggunakan Lebak saja.
 
-### Barang baru datang otomatis
-SKU Center memakai tanggal penambahan SKU (waktu Asia/Jakarta), selama hari ke-0 sampai ke-29. Pada hari ke-30 SKU otomatis tidak ditampilkan di Barang baru datang, tetapi tetap di katalog. Periode bergulir lintas bulan; bukan reset serentak pada awal bulan. Edit SKU tidak memperpanjang periode. Pilihan manual superadmin dinonaktifkan. Tanggal SKU lama dipulihkan dari audit penambahan bila tersedia; tanggal yang tidak diketahui tidak dikarang.
+### SKU Center
+Fitur Barang baru datang dihapus seluruhnya: tidak ada tombol, penandaan manual, filter usia 30 hari, maupun daftar SKU baru di API/katalog offline. SKU Center menampilkan katalog produk, dengan Update SKU dan akses offline untuk sales. Tanggal pembuatan SKU tetap menjadi metadata riwayat produk.
 
 ### Rekening invoice opsi B
 Admin 2 wajib memilih rekening sebelum menerbitkan invoice opsi B: DANNY (rekening lama 3637-222-999) atau HERRY (BCA, 0334374170, HERRY TJANDRA). Detail rekening disalin ke invoice saat terbit agar cetakan historis tidak berubah. Invoice opsi B lama tanpa pilihan tetap memakai DANNY. Opsi A tetap menggunakan rekening perusahaan. Ini adalah rekening tujuan yang tercetak; penerimaan pembayaran tetap memilih akun bank pada form pembayaran.
