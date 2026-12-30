@@ -1,5 +1,5 @@
-const CACHE='bbi-catalog-shell-v5';
-const SHELL=['/offline-catalog.html','/offline-catalog.css','/offline-catalog.js','/offline-store.js'];
+const CACHE='bbi-catalog-shell-v7';
+const SHELL=['/offline-catalog.html','/offline-catalog.css','/offline-catalog.js','/offline-store.js','/catalog-order.js'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('bbi-catalog-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',event=>{const url=new URL(event.request.url);if(event.request.method!=='GET'||url.origin!==self.location.origin)return;

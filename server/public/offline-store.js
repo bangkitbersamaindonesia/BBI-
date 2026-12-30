@@ -25,3 +25,6 @@ const exclusive=action=>navigator.locks?navigator.locks.request("bbi-catalog-upd
 export const updateOfflineCatalog=progress=>exclusive(()=>update(progress));
 export const pendingOfflineLogout=()=>transaction('meta','readonly',s=>s.get('pendingLogout'));
 export const setPendingOfflineLogout=value=>transaction('meta','readwrite',s=>value?s.put(true,'pendingLogout'):s.delete('pendingLogout'));
+export const catalogOrderDraft=()=>transaction('meta','readonly',s=>s.get('salesOrderDraft'));
+export const saveCatalogOrderDraft=lines=>{const draft={id:crypto.randomUUID(),createdAt:new Date().toISOString(),lines:lines.map(({sku,qty,unit})=>({sku,qty,unit}))};return transaction('meta','readwrite',s=>s.put(draft,'salesOrderDraft')).then(()=>draft);};
+export async function clearCatalogOrderDraft(id){await transaction('meta','readwrite',store=>{const r=store.get('salesOrderDraft');r.onsuccess=()=>{if(r.result?.id===id)store.delete('salesOrderDraft');};});}
