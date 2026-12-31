@@ -1,3 +1,4 @@
+import {mountProductPhotoUpload} from './product-photo-upload.js';
 import {offlineOrderPayload} from './offline-order-model.js';
 import {startOrderSync,syncOfflineOrders} from './so-sync.js';
 import {catalogueDraftLines} from './catalog-order.js';
@@ -55,7 +56,7 @@ function productForm(product){
  const sales=me.user.role==='sales';if(!product&&!allowed('product.save')){notice('Tambah SKU hanya untuk admin.');return;}
  const fields=[field('sku','Kode SKU'),field('name','Nama barang'),field('size','Size'),field('color','Warna'),...(!sales?[field('purchasePrice','Harga beli / pcs','number'),field('sellingPrice','Harga jual / pcs','number')]:[]),field('unit','Satuan','select',['pcs','lusin','kodi','gros']),field('notes','Keterangan','textarea')];
  const editor=form(product?'Edit SKU':'SKU baru',fields,input=>{if(sales)delete input.sku;return command(product?'product.edit':'product.save',{...input,originalSku:product?.sku});},{data:product});
- if(product)editor.querySelector('[name=sku]').readOnly=true;
+ if(product){editor.querySelector('[name=sku]').readOnly=true;mountProductPhotoUpload(editor,{sku:product.sku,attachments:snapshot.attachments,request:api,onChange:async()=>{await refresh();catalog();return snapshot.attachments;}});}
 }
 function chooseSkuToEdit(){
  if(!state().products.length){notice('Belum ada SKU untuk diedit.');return;}
