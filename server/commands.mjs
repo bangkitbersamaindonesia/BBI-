@@ -129,7 +129,7 @@ export function projectState(state,user){
  }
  if(user.role==='admin3')return {returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,checks:state.checks,accounts:result.accounts,balances:state.balances};
  delete result.orders;
- if(user.role!=='admin2')delete result.invoices;
+ if(user.role!=='admin2'){delete result.invoices;delete result.bills;}
  delete result.financialOpenings;delete result.costPools;
  return result;
 }

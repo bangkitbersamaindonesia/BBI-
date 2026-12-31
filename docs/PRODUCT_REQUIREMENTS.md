@@ -218,3 +218,6 @@ Foto JPG/PNG/WebP asal maksimal 15 MB diperkecil di browser menjadi PNG maksimal
 
 ### Status Printed pada PO
 Setelah Siap dikirim, klik Print / Simpan PDF di halaman cetak oleh Admin 1, Admin 2 atau Superadmin mencatat status Printed beserta waktu dan pelaku lewat command server yang diaudit. Membuka preview saja tidak mengubah status. Printed menandakan tombol cetak diklik, bukan bukti printer/PDF berhasil (dialog bisa dibatalkan). Cetak ulang tidak menurunkan Selesai atau menggandakan transisi. Draft bills tetap tersedia untuk PO Printed; otorisasi dan simpan bills Admin 2 mengubahnya menjadi Selesai.
+
+### Akses Bills Admin 1
+Menu dan halaman Bills hanya Admin 2 dan Superadmin. Admin 1 tidak menerima daftar bills melalui state API, tetapi tetap dapat memilih bills dan SKU yang diperlukan melalui form Retur supplier dengan validasi peran server. Hak PO dan cetak PO Admin 1 tetap tersedia.
