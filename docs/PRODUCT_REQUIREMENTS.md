@@ -207,3 +207,6 @@ Setelah SKU dicentang, sales dapat mengisi Qty bulat positif dan satuan pcs/lusi
 
 ### Akses Sales Order
 Halaman, pembacaan dokumen SO, pembuatan, edit dan hapus SO hanya untuk Sales (milik sendiri) dan Superadmin. Admin 1/2/3 tidak mendapat menu atau data dokumen SO di state API. Admin 1 tetap menangani PO kekurangan yang dibuat otomatis; Admin 2 menerima metadata draft invoice terpisah dan acuan barang/harga melalui alur Invoice yang telah diotorisasi. Tidak mengubah akses PO, bills, invoice dan retur. Halaman awal Admin 1 menjadi Purchase Order, Admin 2 Invoice, Admin 3 Retur.
+
+### Edit existing SKU untuk seluruh user
+Tombol Edit SKU berada di toolbar SKU Center, setelah Tambah SKU bagi admin, dan tersedia juga bagi sales. User memilih kode SKU existing lalu membuka form edit. Kode SKU tidak dapat diganti untuk menjaga referensi transaksi. Semua user aktif dapat mengedit nama, size, warna, satuan dan keterangan melalui tindakan product.edit yang diaudit. Sales tidak menerima harga beli dan tidak dapat mengubah harga/stok; admin memakai validasi harga yang berlaku. Edit metadata tidak mengubah saldo stok, timestamp pembuatan atau transaksi historis. Harga jual lama dipertahankan jika harga beli tidak berubah; perubahan harga beli admin mengikuti aturan R yang sudah ada. Hak create/delete SKU tetap admin dan Superadmin.

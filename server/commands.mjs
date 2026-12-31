@@ -9,7 +9,7 @@ import {saveCustomer} from '../src/customer-center-model.js';
 import {saveVendor} from '../src/vendor-center-model.js';
 import {priceForLevel} from '../src/price-level.js';
 import {validateSku,UNITS} from '../src/sku-model.js';
-import {editProduct,deleteProduct} from '../src/product-management.js';
+import {editProduct,editProductMetadata,deleteProduct} from '../src/product-management.js';
 import {financialReport} from '../src/financial-reports-model.js';
 import {purchaseOrderSaved} from './purchase-order-print.mjs';
 import {failure} from './security.mjs';
@@ -17,6 +17,7 @@ import {payPpn,ppnPaymentPosition} from './ppn-payments.mjs';
 import {assertCustomerCreditClear} from './customer-credit.mjs';
 export const permissions={
  'customer.save':['sales','admin1','admin2','admin3','superadmin'],
+ 'product.edit':['sales','admin1','admin2','admin3','superadmin'],
  'product.save':['admin1','admin2','admin3','superadmin'],'product.delete':['admin1','admin2','admin3','superadmin'],
  'vendor.save':['admin1','admin2','superadmin'],
  'so.create':['sales','superadmin'],'so.edit':['sales','superadmin'],'so.delete':['sales','superadmin'],
@@ -47,6 +48,12 @@ export function applyCommand(state,user,action,input){
   if(input.originalSku){result=editProduct(state,input.originalSku,input,actor);break;}
   const {value,errors}=validateSku({...input,qty:'0',warehouseId:'lebak'},state.products);if(Object.keys(errors).length)throw failure(Object.values(errors)[0]);
   const {quantityPcs,warehouseId,...product}=value;product.createdAt=new Date().toISOString();state.products.push(product);result=product;break;
+ }
+ case 'product.edit':{
+  const product=state.products.find(product=>product.sku===input.originalSku);if(!input.originalSku||!product)throw failure('Pilih SKU yang sudah ada.');
+  if(user.role==='sales'){if(['purchasePrice','sellingPrice','qty','quantityPcs','warehouseId'].some(key=>Object.hasOwn(input,key)))throw failure('Sales hanya dapat mengedit informasi produk.',403);result=editProductMetadata(state,input.originalSku,input,actor);}
+  else result=editProduct(state,input.originalSku,{...input,sellingPrice:Number(input.purchasePrice)===product.purchasePrice?product.sellingPrice:priceForLevel(Number(input.purchasePrice),'R')},actor);
+  break;
  }
  case 'product.delete':deleteProduct(state,input.sku,actor);break;
  case 'so.create':case 'so.edit':{
@@ -111,7 +118,7 @@ export function projectState(state,user){
  if(user.role==='sales'){
   const orders=state.orders.filter(o=>o.salesperson===user.name),orderIds=new Set(orders.map(o=>o.id));
   const invoices=result.invoices.filter(i=>orderIds.has(i.orderId)).map(safeInvoice),invoiceIds=new Set(invoices.map(i=>i.id));
-  return {products:state.products.map(p=>({sku:p.sku,name:p.name,size:p.size,color:p.color,sellingPrice:p.sellingPrice,unit:p.unit})),
+  return {products:state.products.map(p=>({sku:p.sku,name:p.name,size:p.size,color:p.color,sellingPrice:p.sellingPrice,unit:p.unit,notes:p.notes})),
    customers:state.customers.filter(c=>c.salesperson===user.name).map(({documentPhotos,...c})=>c),orders,invoices,
    returns:state.returns.filter(r=>r.type==='customer'&&invoiceIds.has(r.sourceId)),payments:state.payments.filter(p=>p.type==='customer'&&invoiceIds.has(p.sourceId)).map(({accountId,...p})=>p),credits:state.credits.filter(c=>c.type==='customer'&&invoiceIds.has(c.sourceId)).map(({costReversal,lines,...c})=>c)};
  }

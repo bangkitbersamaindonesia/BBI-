@@ -33,3 +33,12 @@ export function deleteProduct(store, sku, user) {
   store.balances=store.balances.filter(row=>row.sku!==sku);
   if(store.costPools)delete store.costPools[sku];
 }
+
+export function editProductMetadata(store,sku,input,user){
+ if(!user?.active||!['sales','admin1','admin2','admin3','superadmin'].includes(user.role)||!store.users.some(row=>row.id===user.id&&row.active&&row.role===user.role))throw Error('User aktif diperlukan untuk mengedit SKU.');
+ const product=store.products.find(row=>row.sku===sku);if(!product)throw Error('SKU tidak ditemukan.');
+ for(const key of ['purchasePrice','sellingPrice','qty','quantityPcs','warehouseId'])if(Object.hasOwn(input,key))throw Error('Perubahan harga dan stok hanya melalui akses admin yang sesuai.');
+ const changes={};for(const key of ['name','size','color','unit','notes'])changes[key]=input[key]??product[key];
+ const {value,errors}=validateSku({...product,...changes,sku,qty:'0',warehouseId:'lebak'},store.products.filter(row=>row.sku!==sku));if(Object.keys(errors).length)throw Error(Object.values(errors)[0]);
+ for(const key of ['name','size','color','unit','notes'])product[key]=value[key];return product;
+}
