@@ -55,3 +55,5 @@ body.nonexistent>header,.nota-preview nav,.nota-preview #notice,.nota-preview #w
 #catalog input[type=checkbox]{width:20px;height:20px}#catalog:has([data-select-sku]) th:first-child,#catalog:has([data-select-sku]) td:first-child{width:45px}#catalog-draft-so{margin-bottom:14px}
 
 #catalog .sku-order-control{width:72px;min-width:0;padding:7px}#catalog .sku-order-control[hidden]{display:none}#catalog:has([data-select-sku]) td,#catalog:has([data-select-sku]) th{padding:8px}
+
+.offline-order-item{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:14px;margin:12px 0}#offline-order-status{line-height:1.6;padding:10px;background:#eaf2ff;border-radius:7px}

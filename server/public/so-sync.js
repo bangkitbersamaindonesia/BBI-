@@ -1,0 +1,11 @@
+import {offlineSalesContext,pendingOfflineLogout,queuedSalesOrders,putQueuedSalesOrder} from './offline-store.js';
+import {processOfflineOrders} from './offline-order-model.js';
+async function request(path,options={}){const response=await fetch(path,{...options,cache:'no-store',signal:AbortSignal.timeout(15000)});const data=await response.json();if(!response.ok)throw Object.assign(Error(data.error??'Sinkronisasi gagal.'),{status:response.status});return data;}
+export async function syncOfflineOrders(){
+ if(!navigator.onLine||await pendingOfflineLogout())return {sent:0,message:'Menunggu koneksi / login sales.'};
+ const local=await offlineSalesContext();if(!local)return {sent:0,message:'Login sales diperlukan untuk sinkronisasi.'};
+ const session=await request('/api/me');if(session.user.role!=='sales'||session.user.id!==local.owner.id)return {sent:0,message:'Login sebagai sales pemilik draft untuk sinkronisasi.'};
+ const run=async()=>{const orders=await queuedSalesOrders(local.owner.id);const sent=await processOfflineOrders(orders,session.user,async order=>{const current=await request('/api/offline-sales-context');if(current.owner.id!==order.ownerId)throw Object.assign(Error('Akun sales berubah.'),{status:401});return request('/api/command',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:JSON.stringify({action:'so.create',input:order.payload,requestId:order.requestId,revision:current.revision})});},putQueuedSalesOrder);return {sent,message:sent?'Berhasil mengirim '+sent+' SO ke ERP.':'Semua draft tersimpan.'};};
+ return navigator.locks?navigator.locks.request('bbi-sales-order-sync',run):run();
+}
+export function startOrderSync(onStatus=()=>{}){let busy=false;const run=async()=>{if(busy)return;busy=true;try{onStatus(await syncOfflineOrders());}catch(error){onStatus({sent:0,message:error.status===401?'Login sales diperlukan; draft tetap tersimpan.':error instanceof TypeError?'Offline; draft menunggu koneksi.':error.message});}finally{busy=false;}};window.addEventListener('online',run);window.addEventListener('focus',run);const timer=setInterval(run,15000);run();return ()=>{clearInterval(timer);window.removeEventListener('online',run);window.removeEventListener('focus',run);};}

@@ -1,4 +1,4 @@
-import {salesOfflineCatalog} from './catalog.mjs';
+import {salesOfflineCatalog,salesOfflineContext} from './catalog.mjs';
 import http from 'node:http';
 import {financialStatement} from './financial-statements.mjs';
 import {returnWorkspace} from './return-workspace.mjs';
@@ -16,7 +16,7 @@ import {apAgingSummary} from '../src/ap-aging-model.js';
 import {averagePayDetail} from './average-pay-detail.mjs';
 import {salesReport} from '../src/sales-report-model.js';
 import {documentBalance} from '../src/payments-model.js';
-const assets=new Map([['/catalog-order.js',['catalog-order.js','text/javascript; charset=utf-8']],['/offline-store.js',['offline-store.js','text/javascript; charset=utf-8']],['/offline-catalog.html',['offline-catalog.html','text/html; charset=utf-8']],['/offline-catalog.css',['offline-catalog.css','text/css; charset=utf-8']],['/offline-catalog.js',['offline-catalog.js','text/javascript; charset=utf-8']],['/catalog-sw.js',['catalog-sw.js','text/javascript; charset=utf-8']],['/invoice-bank.js',['invoice-bank.js','text/javascript; charset=utf-8']],['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/sales-order-form.js',['sales-order-form.js','text/javascript; charset=utf-8']],['/average-pay-report.js',['average-pay-report.js','text/javascript; charset=utf-8']],['/ar-aging-report.js',['ar-aging-report.js','text/javascript; charset=utf-8']],['/po-print.js',['po-print.js','text/javascript; charset=utf-8']],['/returns.js',['returns.js','text/javascript; charset=utf-8']],['/app.css',['app.css','text/css; charset=utf-8']]]);
+const assets=new Map([['/offline-order.html',['offline-order.html','text/html; charset=utf-8']],['/offline-order.js',['offline-order.js','text/javascript; charset=utf-8']],['/offline-order-model.js',['offline-order-model.js','text/javascript; charset=utf-8']],['/so-sync.js',['so-sync.js','text/javascript; charset=utf-8']],['/catalog-order.js',['catalog-order.js','text/javascript; charset=utf-8']],['/offline-store.js',['offline-store.js','text/javascript; charset=utf-8']],['/offline-catalog.html',['offline-catalog.html','text/html; charset=utf-8']],['/offline-catalog.css',['offline-catalog.css','text/css; charset=utf-8']],['/offline-catalog.js',['offline-catalog.js','text/javascript; charset=utf-8']],['/catalog-sw.js',['catalog-sw.js','text/javascript; charset=utf-8']],['/invoice-bank.js',['invoice-bank.js','text/javascript; charset=utf-8']],['/',['index.html','text/html; charset=utf-8']],['/app.js',['app.js','text/javascript; charset=utf-8']],['/sales-order-form.js',['sales-order-form.js','text/javascript; charset=utf-8']],['/average-pay-report.js',['average-pay-report.js','text/javascript; charset=utf-8']],['/ar-aging-report.js',['ar-aging-report.js','text/javascript; charset=utf-8']],['/po-print.js',['po-print.js','text/javascript; charset=utf-8']],['/returns.js',['returns.js','text/javascript; charset=utf-8']],['/app.css',['app.css','text/css; charset=utf-8']]]);
 export async function body(req){let size=0;const chunks=[];for await(const chunk of req){size+=chunk.length;if(size>450000)throw failure('Unggahan / permintaan terlalu besar.',413);chunks.push(chunk);}try{return JSON.parse(Buffer.concat(chunks).toString());}catch{throw failure('Format permintaan tidak valid.');}}
 function send(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(encode(data));}
 function requireSession(db,req,access){const row=sessionFor(db,req.headers.cookie);if(!row)throw failure('Silakan login kembali.',401);return row;}
@@ -83,6 +83,7 @@ export function createApp(db,config=configuration(),options={}){
     const date=url.searchParams.get('date')??new Date().toISOString().slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date)))throw failure('Tanggal invoice tidak valid.');const level=url.searchParams.get('level')??'R';
     send(res,200,{...draftInvoicePricing(state,order,level,date),products:state.products.map(p=>({sku:p.sku,...invoicePriceQuote(state,order.id,p.sku,level,date)}))});return;
    }
+   if(path==='/api/offline-sales-context'&&req.method==='GET'){if(user.role!=='sales')throw failure('Form offline hanya untuk sales.',403);const {state,revision}=readState(db);send(res,200,salesOfflineContext(state,user,revision));return;}
    if(path==='/api/offline-catalog'&&req.method==='GET'){
     if(user.role!=='sales')throw failure('Katalog offline hanya untuk sales.',403);
     const attachments=db.prepare("SELECT id,owner_type,owner_id,slot FROM attachments WHERE owner_type='product' ORDER BY slot").all();
@@ -100,9 +101,9 @@ export function createApp(db,config=configuration(),options={}){
      if(prior){if(prior.fingerprint!==fingerprint)throw failure('Nomor permintaan dipakai untuk transaksi berbeda.',409);return JSON.parse(prior.response);}
      const {state,revision}=readState(db);if(input.revision!==revision)throw failure('Data telah berubah oleh user lain. Muat ulang dan periksa kembali sebelum menyimpan.',409);
      state.users=db.prepare('SELECT id,name,role,active FROM users').all();const before=encode(state);
-     applyCommand(state,user,input.action,input.input);syncLedger(db,state);const after=encode(state);
+     const commandResult=applyCommand(state,user,input.action,input.input);syncLedger(db,state);const after=encode(state);
      db.prepare('UPDATE state SET body=?,revision=revision+1 WHERE id=1').run(after);appendAudit(db,user.id,input.action,revision+1,before,after);
-     const response={ok:true,revision:revision+1};db.prepare('INSERT INTO requests VALUES(?,?,?,?)').run(user.id,input.requestId,fingerprint,encode(response));return response;
+     const response={ok:true,revision:revision+1,...(input.action==='so.create'?{orderId:commandResult.order.id}:{})};db.prepare('INSERT INTO requests VALUES(?,?,?,?)').run(user.id,input.requestId,fingerprint,encode(response));return response;
     });send(res,200,result);return;
    }
    if(path==='/api/users'&&user.role==='superadmin'){

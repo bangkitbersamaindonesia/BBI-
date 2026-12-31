@@ -1,5 +1,5 @@
 const DB='bbi-sales-catalog-v1';
-function open(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{r.result.createObjectStore('meta');r.result.createObjectStore('products');};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
+function open(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,2);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('meta'))r.result.createObjectStore('meta');if(!r.result.objectStoreNames.contains('products'))r.result.createObjectStore('products');if(!r.result.objectStoreNames.contains('orders'))r.result.createObjectStore('orders');};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 async function transaction(store,mode,action){const db=await open();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(store,mode);let result;const request=action(tx.objectStore(store));if(request)request.onsuccess=()=>result=request.result;tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error??Error('Penyimpanan dibatalkan.'));});}finally{db.close();}}
 export const offlineManifest=()=>transaction('meta','readonly',s=>s.get('active'));
 export const offlineProduct=(generation,sku)=>transaction('products','readonly',s=>s.get(generation+':'+sku));
@@ -17,7 +17,7 @@ async function update(progress=()=>{}){
   const session=await json('/api/me');if(session.user.role!=='sales'||session.user.id!==data.owner.id)throw Error('Akun berubah. Login kembali sebelum Update SKU.');
   const manifest={...data,generation,products:data.products.map(({photos,...p})=>p)};
   await transaction('meta','readwrite',s=>{s.put(manifest,'active');});
-  if(previous)await removeGeneration(previous.generation);announce();navigator.storage?.persist?.().catch(()=>{});return manifest;
+  if(previous)await removeGeneration(previous.generation);await cacheOfflineSalesContext().catch(()=>{});announce();navigator.storage?.persist?.().catch(()=>{});return manifest;
  }catch(error){await removeGeneration(generation).catch(()=>{});throw error;}
 }
 
@@ -28,3 +28,9 @@ export const setPendingOfflineLogout=value=>transaction('meta','readwrite',s=>va
 export const catalogOrderDraft=()=>transaction('meta','readonly',s=>s.get('salesOrderDraft'));
 export const saveCatalogOrderDraft=lines=>{const draft={id:crypto.randomUUID(),createdAt:new Date().toISOString(),lines:lines.map(({sku,qty,unit})=>({sku,qty,unit}))};return transaction('meta','readwrite',s=>s.put(draft,'salesOrderDraft')).then(()=>draft);};
 export async function clearCatalogOrderDraft(id){await transaction('meta','readwrite',store=>{const r=store.get('salesOrderDraft');r.onsuccess=()=>{if(r.result?.id===id)store.delete('salesOrderDraft');};});}
+export async function cacheOfflineSalesContext(){const context=await json('/api/offline-sales-context');await transaction('meta','readwrite',s=>{s.put(context,'salesContext:'+context.owner.id);s.put(context.owner.id,'salesUnlocked');});return context;}
+export async function offlineSalesContext(){const id=await transaction('meta','readonly',s=>s.get('salesUnlocked'));return id?transaction('meta','readonly',s=>s.get('salesContext:'+id)):null;}
+export const lockOfflineSales=async()=>{await transaction('meta','readwrite',s=>s.delete('salesUnlocked'));announce();};
+export const queuedSalesOrders=ownerId=>transaction('orders','readonly',s=>s.getAll()).then(rows=>rows.filter(row=>row.ownerId===ownerId).sort((a,b)=>a.createdAt.localeCompare(b.createdAt)));
+export const putQueuedSalesOrder=order=>transaction('orders','readwrite',s=>s.put(order,order.id));
+export async function queueSalesOrder(owner,payload){const id=crypto.randomUUID();const order={id,requestId:'offline-so-'+id,ownerId:owner.id,ownerName:owner.name,payload:structuredClone(payload),status:'pending',createdAt:new Date().toISOString()};await putQueuedSalesOrder(order);announce();return order;}

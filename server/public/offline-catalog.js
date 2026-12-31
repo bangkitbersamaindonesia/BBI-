@@ -1,5 +1,6 @@
+import {startOrderSync} from './so-sync.js';
 import {catalogueDraftLines} from './catalog-order.js';
-import {saveCatalogOrderDraft,catalogOrderDraft,offlineManifest,offlineProduct,updateOfflineCatalog,setPendingOfflineLogout} from './offline-store.js';
+import {saveCatalogOrderDraft,catalogOrderDraft,offlineManifest,offlineProduct,updateOfflineCatalog,lockOfflineSales,setPendingOfflineLogout} from './offline-store.js';
 const $=id=>document.getElementById(id);
 let manifest,page=0,urls=[],serial=0;const selected=new Map();
 async function render(){const ticket=++serial;urls.forEach(URL.revokeObjectURL);urls=[];$('catalog').replaceChildren();manifest=await offlineManifest();$('identity').textContent=manifest?'Katalog '+manifest.owner.name+' · Diperbarui '+new Date(manifest.updatedAt).toLocaleString('id-ID'):'';
@@ -23,11 +24,13 @@ function showPhotos(product,photos){
  if(!photos.length){const message=document.createElement('p');message.textContent='Belum ada foto produk.';images.append(message);}
  dialog.addEventListener('close',()=>{sources.forEach(URL.revokeObjectURL);dialog.remove();},{once:true});document.body.append(dialog);dialog.showModal();
 }
-$('draft-so').onclick=async()=>{try{const lines=catalogueDraftLines([...selected.values()],manifest?.products??[]);await saveCatalogOrderDraft(lines);$('open-draft').hidden=false;$('status').textContent='Draft SO berisi '+lines.length+' SKU tersimpan di gadget. Buka Draft SO saat online, lalu lengkapi customer, qty, tempo, opsi invoice dan diskon sebelum Save.';}catch(error){$('status').textContent=error.message;}};
+$('draft-so').onclick=async()=>{try{const lines=catalogueDraftLines([...selected.values()],manifest?.products??[]);await saveCatalogOrderDraft(lines);$('open-draft').hidden=false;$('status').textContent='Draft SO berisi '+lines.length+' SKU tersimpan di gadget. Buka Draft SO Offline untuk mengisi customer, tempo, opsi invoice dan diskon, lalu Simpan Draft.';}catch(error){$('status').textContent=error.message;}};
 catalogOrderDraft().then(draft=>{if(draft)$('open-draft').hidden=false;}).catch(()=>{});
 $('search').oninput=()=>{page=0;render().catch(error=>$('status').textContent=error.message);};$('previous').onclick=()=>{page--;render();};$('next').onclick=()=>{page++;render();};
 $('update').onclick=async()=>{const button=$('update');button.disabled=true;try{$('status').textContent='Mengunduh SKU dan foto…';await updateOfflineCatalog((n,total)=>$('status').textContent='Mengunduh '+n+' / '+total+' SKU…');$('status').textContent='Update SKU selesai. Katalog dan foto siap dibuka tanpa internet.';await render();}catch(error){$('status').textContent=(error instanceof TypeError?'Tidak terhubung ke server. Sambungkan internet lalu coba Update SKU lagi.':error.message)+' Katalog sebelumnya tetap tersedia.';}finally{button.disabled=false;}};
-$('logout').onclick=async()=>{const button=$('logout');button.disabled=true;try{await setPendingOfflineLogout(true);try{const response=await fetch('/api/me',{cache:'no-store'});if(response.ok){const session=await response.json();const logout=await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:'{}'});if(logout.ok)await setPendingOfflineLogout(false);}}catch{}location.href='/';}catch(error){$('status').textContent=error.message;button.disabled=false;}};
+$('logout').onclick=async()=>{const button=$('logout');button.disabled=true;try{await lockOfflineSales();await setPendingOfflineLogout(true);try{const response=await fetch('/api/me',{cache:'no-store'});if(response.ok){const session=await response.json();const logout=await fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':session.csrf},body:'{}'});if(logout.ok)await setPendingOfflineLogout(false);}}catch{}location.href='/';}catch(error){$('status').textContent=error.message;button.disabled=false;}};
 render().catch(error=>$('status').textContent='Penyimpanan lokal tidak tersedia: '+error.message);
 
 if('BroadcastChannel' in globalThis){const changes=new BroadcastChannel('bbi-catalog');changes.onmessage=()=>render().catch(error=>$('status').textContent=error.message);}
+
+startOrderSync(result=>{if(result.sent)$("status").textContent=result.message;});
