@@ -11,7 +11,7 @@ import {priceForLevel} from '../src/price-level.js';
 import {validateSku,UNITS} from '../src/sku-model.js';
 import {editProduct,editProductMetadata,deleteProduct} from '../src/product-management.js';
 import {financialReport} from '../src/financial-reports-model.js';
-import {purchaseOrderSaved} from './purchase-order-print.mjs';
+import {purchaseOrderForPrint,purchaseOrderSaved} from './purchase-order-print.mjs';
 import {failure} from './security.mjs';
 import {payPpn,ppnPaymentPosition} from './ppn-payments.mjs';
 import {assertCustomerCreditClear} from './customer-credit.mjs';
@@ -21,7 +21,7 @@ export const permissions={
  'product.save':['admin1','admin2','admin3','superadmin'],'product.delete':['admin1','admin2','admin3','superadmin'],
  'vendor.save':['admin1','admin2','superadmin'],
  'so.create':['sales','superadmin'],'so.edit':['sales','superadmin'],'so.delete':['sales','superadmin'],
- 'po.create':['admin1','superadmin'],'po.edit':['admin1','superadmin'],'po.approve':['admin1','superadmin'],
+ 'po.create':['admin1','superadmin'],'po.edit':['admin1','superadmin'],'po.approve':['admin1','superadmin'],'po.print':['admin1','admin2','superadmin'],
  'bill.finalize':['admin2','superadmin'],'invoice.issue':['admin2','superadmin'],
  'return.request':['admin1','admin3','superadmin'],'return.decide':['admin1','superadmin'],
  'ppn.pay':['admin2','superadmin'],'payment.record':['admin2','superadmin'],'check.create':['admin3','superadmin']
@@ -74,6 +74,11 @@ export function applyCommand(state,user,action,input){
   const po=state.purchaseOrders.find(p=>p.id===input.id);if(!purchaseOrderSaved(po))throw failure('Klik Simpan pada draft PO sebelum otorisasi.',409);if(!state.vendors.some(v=>v.name===po?.supplier&&v.active!==false)||!po?.paymentTerms||!po.lines.length)throw failure('Lengkapi vendor, barang dan term of payment sebelum otorisasi.');
   result=readyPurchaseOrder(state,input.id,'admin1');break;
  }
+ case 'po.print':{
+  const po=purchaseOrderForPrint(state,input.id,user);
+  if(po.status==='Siap dikirim'){const at=new Date().toISOString();po.status='Printed';po.printedAt=at;po.printedBy=user.name;po.history.push({action:'Print / Simpan PDF PO diklik',at,by:user.name});}
+  result=po;break;
+ }
  case 'bill.finalize':result=finalizeBillDraft(state,input.id,input,'admin2');if(result.bill)result.bill.authorizedBy=user.name;result.response.authorizedBy=user.name;break;
  case 'invoice.issue':{
   const order=state.orders.find(o=>o.id===input.id);if(!order)throw failure('SO tidak ditemukan.');
@@ -109,7 +114,7 @@ function billSettlement(state,bill){const b=documentBalance(state,'supplier',bil
 function safeInvoice(i){return {returnTotal:i.returnTotal,netTotal:i.netTotal,amountDueAfterReturns:i.amountDueAfterReturns,remaining:i.remaining,id:i.id,orderId:i.orderId,customer:i.customer,date:i.date,dueDate:i.dueDate,total:i.total,amountDue:i.amountDue,ppn:i.ppn,letterhead:i.letterhead,paymentAccountChoice:i.paymentAccountChoice,paymentBank:i.paymentBank,status:i.status,warehouseId:i.warehouseId,authorizedBy:i.authorizedBy,authorizedAt:i.authorizedAt,discountPercent:i.discountPercent,lines:i.lines.map(l=>({sku:l.sku,name:l.name,quantityPcs:l.quantityPcs,price:l.price,grossPrice:l.grossPrice,subtotal:l.subtotal}))};}
 export function projectState(state,user){
  const result=structuredClone(state);delete result.users;delete result.newArrivalSkus;result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
- if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>po.status==='Siap dikirim'&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
+ if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>['Siap dikirim','Printed'].includes(po.status)&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
  if(['admin2','superadmin'].includes(user.role))result.ppnPosition=ppnPaymentPosition(state);
  if(['admin2','superadmin'].includes(user.role))result.invoiceDrafts=state.orders.filter(order=>!state.invoices.some(invoice=>invoice.orderId===order.id)).map(order=>({id:order.id,customer:order.customer,letterhead:order.letterhead??'B',discountPercent:order.discountPercent??'0',paymentTerms:order.paymentTerms}));
  if(user.role==='superadmin')return result;

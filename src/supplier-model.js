@@ -7,7 +7,7 @@ export function validDate(value) {
 export function recordSupplierResponse(store,poId,input,role) {
   if(role!=='admin1')throw new Error('Respons supplier dicatat oleh Admin 1.');
   const po=store.purchaseOrders.find(p=>p.id===poId);
-  if(!po || po.status!=='Siap dikirim' || po.response)throw new Error('PO belum siap atau respons final sudah tercatat.');
+  if(!po || !['Siap dikirim','Printed'].includes(po.status) || po.response)throw new Error('PO belum siap atau respons final sudah tercatat.');
   if(input.final!==true)throw new Error('Konfirmasikan bahwa respons final dan sisa tidak akan dikirim.');
   if(!validDate(input.responseDate))throw new Error('Isi tanggal respons yang valid.');
   if(!Array.isArray(input.lines)||input.lines.length!==po.lines.length)throw new Error('Isi respons untuk setiap SKU PO.');

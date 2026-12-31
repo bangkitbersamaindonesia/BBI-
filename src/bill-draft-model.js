@@ -5,7 +5,7 @@ import { recordSupplierResponse } from './supplier-model.js';
 export function finalizeBillDraft(store,poId,input,role){
  if(role!=='admin2')throw Error('Draft bills hanya dapat diotorisasi dan disimpan Admin 2.');
  if(input.authorized!==true)throw Error('Admin 2 wajib mengotorisasi bills sebelum disimpan.');
- const po=store.purchaseOrders.find(p=>p.id===poId);if(!po||po.status!=='Siap dikirim'||po.response)throw Error('PO belum diotorisasi atau bills sudah final.');
+ const po=store.purchaseOrders.find(p=>p.id===poId);if(!po||!['Siap dikirim','Printed'].includes(po.status)||po.response)throw Error('PO belum diotorisasi atau bills sudah final.');
  const seen=new Set();const rows=(input.lines??[]).map(raw=>{
   const product=store.products.find(p=>p.sku===raw.sku);if(!product||seen.has(raw.sku))throw Error('Pilih SKU valid tanpa duplikat.');seen.add(raw.sku);
   const qty=String(raw.quantityPcs??'');const price=String(raw.price??'');if(!/^\d+$/.test(qty)||!Number.isSafeInteger(Number(qty))||Number(qty)<=0||!/^\d+$/.test(price)||!Number.isSafeInteger(Number(price)))throw Error('Qty bills harus pcs bulat positif dan harga rupiah bulat tidak negatif.');
