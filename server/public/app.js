@@ -1,3 +1,4 @@
+import {enhanceInvoiceDraft,invoiceDetailHtml} from './invoice-layout.js';
 import {mountProductPhotoUpload} from './product-photo-upload.js';
 import {offlineOrderPayload} from './offline-order-model.js';
 import {startOrderSync,syncOfflineOrders} from './so-sync.js';
@@ -91,7 +92,7 @@ function render(){
  }
  if(page==='Invoice'){
   if(allowed('invoice.issue'))for(const order of state().invoiceDrafts??[])button('Draft '+order.id,()=>invoiceForm(order),actions);
-  docs('invoices','customer',doc=>{detail(doc);work().insertAdjacentHTML('beforeend','<p class="muted">Diotorisasi: '+esc(doc.authorizedBy??doc.issuedBy)+' · Gudang pengeluaran: '+esc(warehouses.find(w=>w.value===doc.warehouseId)?.label??doc.warehouseId??'Riwayat sebelumnya')+' · Barang retur: − '+money(doc.returnTotal??0)+' · Jumlah setelah retur: '+money(doc.amountDueAfterReturns??doc.amountDue??doc.total)+' · Sisa piutang: '+money(doc.remaining??doc.amountDue??doc.total)+'</p>');button('Cetak / PDF',()=>printDocument(doc,true));if(allowed('payment.record')){const pay=button('Bayar',()=>invoicePaymentForm(doc));pay.disabled=BigInt(doc.remaining??0)===0n;} });return;
+  docs('invoices','customer',openInvoice);return;
  }
  if(page==='Kurang Bayar PPN'){ppnPaymentPage();return;}
  if(page==='Payments'){
@@ -139,12 +140,28 @@ boot();
 
 function stockReview(order){const review=order.review??[];work().insertAdjacentHTML('beforeend','<section><h2>Pemeriksaan stok untuk SO '+esc(order.id)+'</h2><p class="muted">Stok bebas ketika SO disimpan, sudah memperhitungkan alokasi SO lain. Qty dalam pcs. Draft PO hanya berisi kekurangan setelah seluruh gudang diperiksa.</p>'+table(['SKU','Gudang Lebak','Dialokasikan','Kekurangan / draft PO'],review.map(r=>[esc(r.sku),esc(r.warehouses.reduce((s,w)=>s+w.available,0)),esc(r.warehouses.reduce((s,w)=>s+w.allocated,0)),esc(r.shortage)]))+'<p>Draft PO terkait: '+(state().purchaseOrders.filter(p=>p.orderId===order.id).map(p=>esc(p.id)+' · '+esc(p.status)).join(', ')||'Tidak diperlukan; stok cukup di seluruh gudang.')+'</p></section>');}
 
+function invoiceNavigation(container,currentId){
+ const documents=state().invoices??[],index=documents.findIndex(d=>d.id===currentId);
+ const previous=button('← Sebelumnya',()=>openInvoice(documents[index-1]),container);previous.disabled=index<=0;
+ const next=button('Berikutnya →',()=>openInvoice(documents[index+1]),container);next.disabled=index<0||index>=documents.length-1;
+ const select=document.createElement('select');select.setAttribute('aria-label','Cari invoice');select.innerHTML='<option value="">Cari invoice…</option>'+documents.map(d=>'<option value="'+esc(d.id)+'"'+(d.id===currentId?' selected':'')+'>'+esc(d.id+' · '+d.customer)+'</option>').join('');select.onchange=()=>{const doc=documents.find(d=>d.id===select.value);if(doc)openInvoice(doc);};container.append(select);
+ const drafts=state().invoiceDrafts??[];if(drafts.length){const draft=document.createElement('select');draft.setAttribute('aria-label','Buat invoice dari SO');draft.innerHTML='<option value="">Draft invoice dari SO…</option>'+drafts.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.id+' · '+o.customer)+'</option>').join('');draft.onchange=()=>{const order=drafts.find(o=>o.id===draft.value);if(order)invoiceForm(order).catch(e=>notice(e.message));};container.append(draft);}
+}
+function openInvoice(doc){
+ const actions=heading('Invoice');actions.innerHTML='';invoiceNavigation(actions,doc.id);button('Kembali ke daftar',render,actions);
+ button('Cetak / PDF',()=>printDocument(doc,true),actions);if(allowed('payment.record')){const pay=button('Bayar',()=>invoicePaymentForm(doc),actions);pay.disabled=BigInt(doc.remaining??0)===0n;}
+ const paper=document.createElement('section');paper.className='invoice-sheet';paper.innerHTML=invoiceDetailHtml(doc,state().customers.find(c=>c.name===doc.customer),state().products);work().append(paper);
+}
 async function invoiceForm(order){
+ work().querySelector('.invoice-sheet')?.remove();
+
  let quote=await api('/api/invoice-pricing?'+new URLSearchParams({orderId:order.id,level:'R',date:today()}));
  const editor=form('Invoice dari SO '+order.id,[field('date','Tanggal invoice','date'),...(order.letterhead==='B'?[field('paymentAccountChoice','Rekening penerima · Opsi B','select',[{value:'',label:'Pilih rekening'},{value:'DANNY',label:'A. DANNY'},{value:'HERRY',label:'B. HERRY'}])]:[]),field('priceLevel','Price level','select',['R','P','HK']),field('discountPercent','Diskon (%)','number'),field('customerApproved','Tambahan SKU disetujui customer?','select',[{value:'false',label:'Belum'},{value:'true',label:'Sudah'}]),field('final','Barang siap dikirim dari Gudang Lebak','checkbox'),field('authorized','Saya sebagai Admin 2 mengotorisasi invoice dan pencatatan piutang customer','checkbox')],input=>command('invoice.issue',{...input,id:order.id,final:input.final==='true',authorized:input.authorized==='true',customerApproved:input.customerApproved==='true'}),{data:{discountPercent:order.discountPercent??'0'},lines:quote.lines,submitLabel:'Otorisasi & Simpan Invoice'});
  editor.querySelector('[name=paymentAccountChoice]')?.setAttribute('required','');
- editor.insertAdjacentHTML('afterbegin','<p class="muted">Harga beli acuan berasal dari bills tersimpan untuk SO ini; jika tidak ada SKU terkait, memakai bills terakhir SKU tersebut, lalu harga master. Harga awal mengikuti R/P/HK dan dapat dikoreksi Admin 2. Perubahan tanggal, SKU atau level memperbarui harga acuan. Otorisasi sebelum simpan sebagai piutang. Stok hanya dikurangi dari Gudang Lebak; stok gudang lain tidak diambil otomatis. HPP tetap biaya rata-rata persediaan.</p>');
- const fillQuotes=(rows=editor.querySelectorAll('.line'))=>{for(const row of rows){const q=quote.products.find(p=>p.sku===row.querySelector('select').value);row.querySelectorAll('input')[1].value=q?.price??'';let note=row.querySelector('.invoice-reference');if(!note){note=document.createElement('small');note.className='invoice-reference';row.append(note);}note.textContent=q?'Acuan '+(q.billId??'master')+': '+money(q.purchasePrice)+'/pcs → '+q.priceLevel+': '+money(q.price)+'/pcs':'';}};
+ editor.insertAdjacentHTML('beforeend','<p class="muted">Periksa SKU, jumlah, harga, diskon dan rekening sebelum otorisasi. Invoice tersimpan akan mencatat piutang dan mengurangi stok Gudang Lebak.</p>');
+ const updateLayout=enhanceInvoiceDraft(editor,{order,customer:state().customers.find(c=>c.name===order.customer),products:state().products});
+ const navigation=document.createElement('div');navigation.className='invoice-toolbar';invoiceNavigation(navigation);editor.querySelector('form > .invoice-toolbar').prepend(...navigation.childNodes);
+ const fillQuotes=(rows=editor.querySelectorAll('.line'))=>{for(const row of rows){const q=quote.products.find(p=>p.sku===row.querySelector('select').value);row.querySelectorAll('input')[1].value=q?.price??'';let note=row.querySelector('.invoice-reference');if(!note){note=document.createElement('small');note.className='invoice-reference';row.append(note);}note.textContent=q?'Acuan '+(q.billId??'master')+': '+money(q.purchasePrice)+'/pcs → '+q.priceLevel+': '+money(q.price)+'/pcs':'';}updateLayout();};
  let serial=0;const update=async(targetRow=null)=>{const ticket=++serial,submit=editor.querySelector('[type=submit]');submit.disabled=true;try{const data=await api('/api/invoice-pricing?'+new URLSearchParams({orderId:order.id,level:editor.querySelector('[name=priceLevel]').value,date:editor.querySelector('[name=date]').value}));if(ticket!==serial)return;quote=data;fillQuotes(targetRow?[targetRow]:undefined);editor.querySelector('.form-error').textContent='';}catch(error){editor.querySelector('.form-error').textContent=error.message;}finally{if(ticket===serial)submit.disabled=false;}};
  editor.addEventListener('change',e=>{if(e.target.matches('[name=date],[name=priceLevel],.line select'))update(e.target.closest('.line'));});editor.addEventListener('click',e=>{if(e.target.closest('.add-line'))fillQuotes([editor.querySelector('.lines').lastElementChild]);});fillQuotes();
 }

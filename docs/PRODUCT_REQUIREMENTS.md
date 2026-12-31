@@ -224,3 +224,6 @@ Menu dan halaman Bills hanya Admin 2 dan Superadmin. Admin 1 tidak menerima daft
 
 ### Akses Payments Admin 1
 Menu dan halaman Payments hanya Admin 2 dan Superadmin. Admin 1 tidak memiliki tombol maupun akses halaman pembayaran; command payment.record tetap dibatasi di server untuk Admin 2 dan Superadmin. Hak PO dan retur supplier Admin 1 tetap tersedia.
+
+### Tata letak form Invoice
+Form dan detail Invoice mengikuti contoh dokumen: toolbar fungsi ERP, identitas customer, tanggal/nomor, alamat tagihan/kirim, SO sumber, tempo dan sales, tabel quantity/SKU/deskripsi/U/M/harga/subtotal, serta ringkasan nilai dan sisa tagihan. Draft tetap berasal dari SO, quantity dalam pcs; harga/SKU/qty dapat dikoreksi Admin 2 sebelum otorisasi. Nomor invoice dibuat saat penyimpanan. Opsi A/B mengikuti SO, diskon dan rekening mengikuti aturan yang sudah ada. Toolbar hanya menyediakan cari/navigasi invoice, pilihan draft SO, otorisasi & simpan, kembali, cetak/PDF dan bayar sesuai tahap dokumen. Tidak menampilkan email, copy, delete invoice terbit, memorize, pending, attachment, online payments, tax selector per baris atau fitur lain yang belum didukung. Invoice terbit tetap immutable; pembayaran/retur melalui proses terpisah. Tidak mengubah transaksi, posting atau kebijakan pajak.
