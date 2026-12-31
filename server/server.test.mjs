@@ -85,10 +85,10 @@ test('unit conversion stays canonical, cannot override catalogue price, invoice 
  const r=await f.command(sales,'so.create',{customer:'Toko Demo Lebak',deliveryDate:'2026-11-27',letterhead:'B',lines:[{sku:'OXF-BLK-XL',qty:2,unit:'lusin',price:1}]});assert.equal(r.status,200,encode(r.body));const order=readState(f.db).state.orders[0];assert.equal(order.lines[0].quantityPcs,24);assert.equal(order.total,24*125000);
  const report=await request(f.app,'/api/report?kind=sales&start=2026-01-01&end=2026-12-31',{headers:sales});assert.equal(report.status,403,encode(report.body));
 });
-test('Admin 1 sees saved Sales SO and shortage PO, edits SKU and qty, must save then authorize before PDF printing',async t=>{
+test('Admin 1 sees shortage PO without Sales Order access, edits SKU and qty, must save then authorize before PDF printing',async t=>{
  const f=await fixture();t.after(()=>f.db.close());const sales=await f.login('doni'),admin=await f.login('admin1'),admin2=await f.login('admin2');
  const create=await f.command(sales,'so.create',{customer:'Toko Demo Lebak',deliveryDate:'2026-12-01',letterhead:'B',lines:[{sku:'OXF-BLK-XL',qty:150,unit:'pcs'},{sku:'TSH-WHT-M',qty:1,unit:'pcs'}]});assert.equal(create.status,200,encode(create.body));
- let view=await request(f.app,'/api/state',{headers:admin});const order=view.body.state.orders[0],po=view.body.state.purchaseOrders[0];assert.equal(order.customer,'Toko Demo Lebak');assert.deepEqual(po.lines.map(l=>[l.sku,l.quantityPcs]),[['OXF-BLK-XL',6]]);assert.deepEqual(order.review[0].warehouses.map(w=>[w.warehouseId,w.allocated]),[['lebak',144]]);
+ let view=await request(f.app,'/api/state',{headers:admin});const po=view.body.state.purchaseOrders[0];assert.equal(view.body.state.orders,undefined);assert.deepEqual(po.lines.map(l=>[l.sku,l.quantityPcs]),[['OXF-BLK-XL',6]]);
  const path='/api/purchase-orders/'+po.id+'/print';assert.equal((await request(f.app,path,{headers:admin})).status,409);assert.equal((await f.command(admin,'po.approve',{id:po.id})).status,409);assert.equal((await request(f.app,path,{headers:sales})).status,403);assert.equal((await request(f.app,path,{headers:admin2})).status,403);
  const input={id:po.id,supplier:'Vendor Demo Sandang',warehouseId:'lebak',discountPercent:'10',paymentTerms:'Net 30',lines:[{sku:'DRS-NVY-L',quantityPcs:7,price:120000},{sku:'TSH-WHT-M',quantityPcs:2,price:35000}]};
  const before=encode(readState(f.db));assert.notEqual((await f.command(admin,'po.edit',{...input,lines:[input.lines[0],input.lines[0]]})).status,200);assert.equal(encode(readState(f.db)),before);
@@ -360,4 +360,11 @@ test('offline customer context is sales scoped; queued SO replay returns one ord
  const first=await f.command(doni,'so.create',input,extra);assert.equal(first.status,200);assert(first.body.orderId);const replay=await f.command(doni,'so.create',input,{...extra,revision:readState(f.db).revision});assert.deepEqual(replay.body,first.body);
  const state=readState(f.db).state;assert.equal(state.orders.length,1);assert.equal(state.purchaseOrders.length,1);assert.equal(state.orders[0].lines[0].quantityPcs,240);assert.equal(state.orders[0].lines[0].price,125000);assert.equal(state.orders[0].paymentTerms,'Net 45');
  assert.equal((await f.command(lutfi,'so.create',input)).status,403);assert.equal(readState(f.db).state.orders.length,1);verifyAudit(f.db);
+});
+
+test('Admin 1/2/3 cannot read or mutate Sales Orders; Admin 2 still receives invoice drafts',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const sales=await f.login('doni');assert.equal((await f.command(sales,'so.create',{customer:'Toko Demo Lebak',paymentTerms:'Net 45',deliveryDate:'2027-01-15',letterhead:'B',lines:[{sku:'OXF-BLK-XL',qty:150}]})).status,200);
+ const original=encode(readState(f.db)),order=readState(f.db).state.orders[0];
+ for(const role of ['admin1','admin2','admin3']){const headers=await f.login(role),snapshot=await request(f.app,'/api/state',{headers});assert.equal(snapshot.body.state.orders,undefined);if(role==='admin2'){assert.equal(snapshot.body.state.invoiceDrafts[0].id,order.id);assert.equal(snapshot.body.state.invoiceDrafts[0].paymentTerms,'Net 45');assert.equal(snapshot.body.state.invoiceDrafts[0].history,undefined);assert.equal(snapshot.body.state.invoiceDrafts[0].lines,undefined);}else assert.equal(snapshot.body.state.invoiceDrafts,undefined);for(const action of ['so.create','so.edit','so.delete'])assert.equal((await f.command(headers,action,{id:order.id})).status,403);}
+ assert.equal(encode(readState(f.db)),original);assert.equal((await request(f.app,'/api/state',{headers:sales})).body.state.orders.length,1);assert.equal((await request(f.app,'/api/state',{headers:await f.login('super')})).body.state.orders.length,1);
 });

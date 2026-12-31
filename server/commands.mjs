@@ -104,6 +104,7 @@ export function projectState(state,user){
  const result=structuredClone(state);delete result.users;delete result.newArrivalSkus;result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
  if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>po.status==='Siap dikirim'&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
  if(['admin2','superadmin'].includes(user.role))result.ppnPosition=ppnPaymentPosition(state);
+ if(['admin2','superadmin'].includes(user.role))result.invoiceDrafts=state.orders.filter(order=>!state.invoices.some(invoice=>invoice.orderId===order.id)).map(order=>({id:order.id,customer:order.customer,letterhead:order.letterhead??'B',discountPercent:order.discountPercent??'0',paymentTerms:order.paymentTerms}));
  if(user.role==='superadmin')return result;
  // Accounting chart is only sent as operational bank/expense selectors to admins.
  result.accounts=result.accounts.filter(a=>['cash_bank','expense'].includes(a.group)||a.id==='PPN-OUT');
@@ -115,6 +116,7 @@ export function projectState(state,user){
    returns:state.returns.filter(r=>r.type==='customer'&&invoiceIds.has(r.sourceId)),payments:state.payments.filter(p=>p.type==='customer'&&invoiceIds.has(p.sourceId)).map(({accountId,...p})=>p),credits:state.credits.filter(c=>c.type==='customer'&&invoiceIds.has(c.sourceId)).map(({costReversal,lines,...c})=>c)};
  }
  if(user.role==='admin3')return {returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,checks:state.checks,accounts:result.accounts,balances:state.balances};
+ delete result.orders;
  if(user.role!=='admin2')delete result.invoices;
  delete result.financialOpenings;delete result.costPools;
  return result;
