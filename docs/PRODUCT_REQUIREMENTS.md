@@ -69,6 +69,7 @@ Phase 5: dashboards, PDF/Excel exports, tests, security hardening, backups, depl
 ## Confirmed BBI workflow revision — 2026-12-01
 
 - Admin 1 reviews/edits and authorizes POs. Authorized POs produce unposted supplier bill drafts for Admin 2.
+- Status PO otomatis menjadi **Selesai** setelah bills terkait diotorisasi dan disimpan Admin 2, termasuk pengiriman sebagian dengan loss sales. Perubahan status dan riwayat nomor bills tersimpan atomik bersama bills/stok; kegagalan validasi tidak menutup PO. Selesai bukan berarti bills telah lunas. Respons tanpa barang/bills tetap memakai status tidak tersedia/loss sales.
 - Admin 2 may add/remove SKU lines and edit bill quantities/prices, then must explicitly authorize before saving. Posting atomically records Accounts Payable and receives actual billed quantities into Gudang Lebak. Shortages against the authorized PO become loss sales. Preserve the PO original planned warehouse.
 - Customer invoice draft retains SO SKU/qty. Purchase-price reference comes from saved bills linked to the SO; if unavailable for a SKU, use its most recent saved bill through invoice date, then master purchase price. Apply confirmed R/P/HK thousand-rounded sale-price rules. Preserve price-reference snapshots on issued invoices; inventory COGS remains weighted average.
 

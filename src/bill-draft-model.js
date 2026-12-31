@@ -42,7 +42,7 @@ export function finalizeBillDraft(store,poId,input,role){
   const dueDate=paymentDueDate(bill.date,po.paymentTerms) ?? paymentDueDate(bill.date,vendor?.terms);
   if(dueDate)bill.dueDate=dueDate;
  }
- if(bill){bill.warehouseId='lebak';bill.authorizedBy='Admin 2';bill.authorizedAt=new Date().toISOString();bill.status='BELUM LUNAS';receiveSupplierGoods(copy,poId,'admin1');}
+ if(bill){bill.warehouseId='lebak';bill.authorizedBy='Admin 2';bill.authorizedAt=new Date().toISOString();bill.status='BELUM LUNAS';receiveSupplierGoods(copy,poId,'admin1');draft.status='Selesai';draft.history.push({action:'PO selesai setelah bills diotorisasi dan disimpan Admin 2',billId:bill.id,at:bill.authorizedAt});}
  result.response.authorizedBy='Admin 2';result.response.authorizedAt=new Date().toISOString();
  Object.assign(store,copy);return {...result,bill};
 }
