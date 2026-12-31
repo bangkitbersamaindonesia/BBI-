@@ -221,3 +221,6 @@ Setelah Siap dikirim, klik Print / Simpan PDF di halaman cetak oleh Admin 1, Adm
 
 ### Akses Bills Admin 1
 Menu dan halaman Bills hanya Admin 2 dan Superadmin. Admin 1 tidak menerima daftar bills melalui state API, tetapi tetap dapat memilih bills dan SKU yang diperlukan melalui form Retur supplier dengan validasi peran server. Hak PO dan cetak PO Admin 1 tetap tersedia.
+
+### Akses Payments Admin 1
+Menu dan halaman Payments hanya Admin 2 dan Superadmin. Admin 1 tidak memiliki tombol maupun akses halaman pembayaran; command payment.record tetap dibatasi di server untuk Admin 2 dan Superadmin. Hak PO dan retur supplier Admin 1 tetap tersedia.
