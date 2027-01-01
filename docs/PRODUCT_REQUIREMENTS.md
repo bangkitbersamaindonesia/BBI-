@@ -239,3 +239,6 @@ Langsung buka detail bills tersimpan dengan Cetak / PDF dan Bayar. Pembayaran me
 
 ### Loss Sales customer — SO dibanding invoice final
 Saat invoice diotorisasi, simpan snapshot per SKU SO yang hilang atau qty-nya berkurang: qty SO, qty invoice, qty gagal kirim dalam pcs, harga SO asli, nilai rupiah (qty gagal × harga SO), nama/varian. Nilai sebelum PPN, tidak memakai harga invoice yang sudah dikoreksi/diskon. SKU tambahan tidak menghapus kegagalan SKU asli. Snapshot atomik bersama invoice, tidak terduplikasi saat retry. Reports khusus Superadmin menyediakan Loss Sales · SO vs Invoice, ringkasan per SKU dan detail SO/invoice/customer/sales serta cetak/PDF. Laporan ini tidak menjumlah ulang kekurangan supplier, tidak menjadi biaya jurnal; retur sesudah invoice bukan kegagalan kirim awal. Invoice lama tanpa snapshot dihitung dari SO tersimpan yang terkait bila tersedia.
+
+### Filter laporan Loss Sales
+Laporan SO vs Invoice, termasuk contoh simulasi, menyediakan dropdown Nama sales, Nama toko/customer dan SKU, pilihan Semua dan Reset filter. Filter bekerja bersamaan (AND) dalam periode laporan yang sudah dipilih. Total qty/nilai, ringkasan SKU, rincian dan cetak/PDF mengikuti hasil filter; pilihan aktif tercantum dalam laporan cetak. Tidak mengubah snapshot atau transaksi sumber; akses laporan tetap khusus Superadmin.
