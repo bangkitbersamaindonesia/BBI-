@@ -230,3 +230,6 @@ Form dan detail Invoice mengikuti contoh dokumen: toolbar fungsi ERP, identitas 
 
 ### Save Invoice dan penyelesaian PO terkait
 Tombol Otorisasi dan Save pada draft invoice Admin 2 menjalankan otorisasi/penerbitan yang sudah ada, dengan konfirmasi siap kirim dan otorisasi tetap wajib. Setelah berhasil, PO terotorisasi yang terkait SO invoice menjadi Selesai disertai riwayat nomor invoice; seluruhnya atomik bersama stok dan piutang. PO draft belum diotorisasi tidak ditutup. Prasyarat respons supplier dan penerimaan barang yang sudah berlaku tetap wajib sebelum invoice diterbitkan; status selesai tidak berarti bills lunas. Invoice terbit tetap immutable, bukan edit langsung jurnal lama.
+
+### Setelah Otorisasi dan Save Invoice
+Setelah penerbitan berhasil, langsung buka detail invoice tersimpan dengan tombol Cetak / PDF dan Bayar. Bayar mengisi tanggal, nominal, bank penerima dan referensi. Kekurangan wajib pilih Write off (biaya Write Off, mengurangi laba) atau Hutang (sisa tetap piutang customer, invoice belum lunas). Pembayaran penuh berstatus LUNAS; setelah simpan pembayaran detail invoice terbuka kembali dengan saldo/status terbaru. Write-off tetap berpenanda tersendiri untuk audit.
