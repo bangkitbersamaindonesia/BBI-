@@ -87,7 +87,7 @@ export function editPurchaseOrder(store,id,input,role){
 }
 export function purchaseOrderText(po){
  if(!po||po.status==='Draft'||!po.authorizedBy)throw Error('PO harus diotorisasi Admin 1 sebelum dicetak / diunduh.');
- return `PURCHASE ORDER DEMO\n${po.id}\nSupplier: ${po.supplier}\nSO: ${po.orderId??'Pengisian stok · tanpa SO'}\nGudang: ${po.warehouseId}\nOtorisasi: ${po.authorizedBy}\nDiskon: ${po.discountPercent??0}%\nTerm of payment: ${po.paymentTerms??'Belum ditentukan'}\n\n${po.lines.map(l=>`${l.sku} | ${l.quantityPcs} pcs | Rp ${l.price}/pcs | Rp ${l.subtotal}`).join('\n')}\n\nTotal barang: Rp ${po.total}\n${po.taxOption==='A'?`DPP nilai lain2: Rp ${po.dpp}\nPPN 12%: Rp ${po.ppnAmount}\nJumlah PO: Rp ${po.amountDue}\n`:po.taxOption==='B'?`Tanpa PPN\nJumlah PO: Rp ${po.amountDue}\n`:''}Pengiriman ke supplier dilakukan di luar aplikasi demo.\n`;
+ return `PURCHASE ORDER DEMO\n${po.id}\nSupplier: ${po.supplier}\nSO: ${po.orderId??'Pengisian stok · tanpa SO'}\nGudang: ${po.warehouseId}\nOtorisasi: ${po.authorizedBy}\nDiskon: ${po.discountPercent??0}%\nTerm of payment: ${po.paymentTerms??'Belum ditentukan'}\n\n${po.lines.map(l=>`${l.sku} | ${l.quantityPcs} pcs | Rp ${l.price}/pcs | Rp ${l.subtotal}`).join('\n')}\n\nTotal barang: Rp ${po.total}\n${po.taxOption==='A'?`DPP nilai lain2: Rp ${po.dpp}\nPPN 12%: Rp ${po.ppnAmount}\nJumlah PO: Rp ${po.amountDue}\n`:po.taxOption==='B'?`NP\nJumlah PO: Rp ${po.amountDue}\n`:''}Pengiriman ke supplier dilakukan di luar aplikasi demo.\n`;
 }
 export function createStockPurchaseOrder(store,input,role){
  if(role!=='admin1')throw Error('Hanya Admin 1 yang dapat membuat PO pengisian stok.');
