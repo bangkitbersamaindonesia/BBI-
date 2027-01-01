@@ -91,7 +91,7 @@ function render(){
   docs('bills','supplier',doc=>{detail(doc);work().insertAdjacentHTML('beforeend','<p class="muted">Bills supplier: '+esc(doc.reference)+' · Diotorisasi: '+esc(doc.authorizedBy??'Riwayat sebelumnya')+' · Gudang penerimaan: '+esc(warehouses.find(w=>w.value===doc.warehouseId)?.label??doc.warehouseId)+' · Barang retur: − '+money(doc.returnTotal??0)+' · Jumlah setelah retur: '+money(doc.amountDueAfterReturns??doc.amountDue??doc.total)+' · Sisa hutang: '+money(doc.remaining??doc.amountDue??doc.total)+'</p>');button('Cetak / PDF Bills',()=>printSupplierBill(doc));if(allowed('payment.record')){const pay=button('Bayar',()=>invoicePaymentForm(doc,'supplier'));pay.disabled=BigInt(doc.remaining??0)===0n;}});work().insertAdjacentHTML('beforeend','<h2>Loss sales / kekurangan PO</h2>'+table(['PO','SKU','Qty pcs','Keterangan'],(state().lossSales??[]).map(l=>[esc(l.poId),esc(l.sku),esc(l.quantityPcs),esc(l.reason)])));return;
  }
  if(page==='Invoice'){
-  if(allowed('invoice.issue'))for(const order of state().invoiceDrafts??[])button('Draft '+order.id,()=>invoiceForm(order),actions);
+  invoiceNavigation(actions);
   docs('invoices','customer',openInvoice);return;
  }
  if(page==='Kurang Bayar PPN'){ppnPaymentPage();return;}
@@ -156,6 +156,7 @@ async function invoiceForm(order){
  work().querySelector('.invoice-sheet')?.remove();
 
  let quote=await api('/api/invoice-pricing?'+new URLSearchParams({orderId:order.id,level:'R',date:today()}));
+ heading('Invoice').remove();
  const editor=form('Invoice dari SO '+order.id,[field('date','Tanggal invoice','date'),...(order.letterhead==='B'?[field('paymentAccountChoice','Rekening penerima · Opsi B','select',[{value:'',label:'Pilih rekening'},{value:'DANNY',label:'A. DANNY'},{value:'HERRY',label:'B. HERRY'}])]:[]),field('priceLevel','Price level','select',['R','P','HK']),field('discountPercent','Diskon (%)','number'),field('customerApproved','Tambahan SKU disetujui customer?','select',[{value:'false',label:'Belum'},{value:'true',label:'Sudah'}]),field('final','Barang siap dikirim dari Gudang Lebak','checkbox'),field('authorized','Saya sebagai Admin 2 mengotorisasi invoice dan pencatatan piutang customer','checkbox')],input=>command('invoice.issue',{...input,id:order.id,final:input.final==='true',authorized:input.authorized==='true',customerApproved:input.customerApproved==='true'}),{data:{discountPercent:order.discountPercent??'0'},lines:quote.lines,submitLabel:'Otorisasi & Simpan Invoice'});
  editor.querySelector('[name=paymentAccountChoice]')?.setAttribute('required','');
  editor.insertAdjacentHTML('beforeend','<p class="muted">Periksa SKU, jumlah, harga, diskon dan rekening sebelum otorisasi. Invoice tersimpan akan mencatat piutang dan mengurangi stok Gudang Lebak.</p>');
