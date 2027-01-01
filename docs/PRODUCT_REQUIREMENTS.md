@@ -236,3 +236,6 @@ Setelah penerbitan berhasil, langsung buka detail invoice tersimpan dengan tombo
 
 ### Setelah otorisasi dan simpan Bills
 Langsung buka detail bills tersimpan dengan Cetak / PDF dan Bayar. Pembayaran memakai tanggal, nominal, bank dan referensi; kekurangan wajib pilih Write off (Write Off Supplier positif/penambah laba) atau Hutang (sisa AP tetap, bills belum lunas). Pembayaran penuh berstatus LUNAS. Setelah simpan pembayaran tampilkan ulang detail dan saldo terbaru. Respons supplier tanpa barang tetap mencatat loss sales tanpa membuat bills kosong.
+
+### Loss Sales customer — SO dibanding invoice final
+Saat invoice diotorisasi, simpan snapshot per SKU SO yang hilang atau qty-nya berkurang: qty SO, qty invoice, qty gagal kirim dalam pcs, harga SO asli, nilai rupiah (qty gagal × harga SO), nama/varian. Nilai sebelum PPN, tidak memakai harga invoice yang sudah dikoreksi/diskon. SKU tambahan tidak menghapus kegagalan SKU asli. Snapshot atomik bersama invoice, tidak terduplikasi saat retry. Reports khusus Superadmin menyediakan Loss Sales · SO vs Invoice, ringkasan per SKU dan detail SO/invoice/customer/sales serta cetak/PDF. Laporan ini tidak menjumlah ulang kekurangan supplier, tidak menjadi biaya jurnal; retur sesudah invoice bukan kegagalan kirim awal. Invoice lama tanpa snapshot dihitung dari SO tersimpan yang terkait bila tersedia.
