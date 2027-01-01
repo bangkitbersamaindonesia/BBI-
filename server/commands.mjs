@@ -1,3 +1,4 @@
+import {requestCreditReturn,decideCreditReturn,creditApplied,creditNoteBalance,creditNoteRemaining} from '../src/credit-notes.js';
 import {submitSalesWorkflow,editSalesWorkflow,deleteSalesWorkflow,editPurchaseOrder,createStockPurchaseOrder} from '../src/workflow-model.js';
 import {readyPurchaseOrder} from '../src/sales-model.js';
 import {finalizeBillDraft} from '../src/bill-draft-model.js';
@@ -23,7 +24,7 @@ export const permissions={
  'so.create':['sales','superadmin'],'so.edit':['sales','superadmin'],'so.delete':['sales','superadmin'],
  'po.create':['admin1','superadmin'],'po.edit':['admin1','superadmin'],'po.approve':['admin1','superadmin'],'po.print':['admin1','admin2','superadmin'],
  'bill.finalize':['admin2','superadmin'],'invoice.issue':['admin2','superadmin'],
- 'return.request':['admin1','admin3','superadmin'],'return.decide':['admin1','superadmin'],
+ 'credit-note.request':['admin1','admin3','superadmin'],'return.request':['admin1','admin3','superadmin'],'return.decide':['admin1','superadmin'],
  'ppn.pay':['admin2','superadmin'],'payment.record':['admin2','superadmin'],'check.create':['admin3','superadmin']
 };
 function permit(user,action){if(!permissions[action]?.includes(user.role))throw failure('Anda tidak memiliki akses untuk tindakan ini.',403);}
@@ -86,6 +87,12 @@ export function applyCommand(state,user,action,input){
   if(!['R','P','HK'].includes(input.priceLevel))throw failure('Pilih price level R, P atau HK.');
   result=issueCustomerInvoice(state,input.id,input,'admin2');result.invoice.authorizedBy=user.name;result.invoice.issuedBy=user.name;break;
  }
+ case 'credit-note.request':{
+  if(input.type==='supplier'&&(input.physicalConfirmed!==true||input.approveNow!==true))throw failure('Konfirmasikan barang telah dikembalikan dan pengurangan tagihan disepakati supplier.');
+  result=requestCreditReturn(state,input.type,input,user);
+  if(input.type==='supplier')result=decideCreditReturn(state,result.id,{decision:'approve',physicalConfirmed:true,note:input.reason},user);
+  break;
+ }
  case 'return.request':{
   if(!['customer','supplier'].includes(input.type))throw failure('Jenis retur tidak valid.');
   const requiredRole=input.type==='customer'?'admin3':'admin1';if(user.role!=='superadmin'&&user.role!==requiredRole)throw failure(input.type==='supplier'?'Retur supplier hanya untuk Admin 1.':'Retur toko hanya untuk Admin 3.',403);
@@ -95,7 +102,7 @@ export function applyCommand(state,user,action,input){
   result=requestReturn(state,input.type,input.id,{...input,requestedBy:user.name},requiredRole);
   if(input.type==='supplier'){result=decideReturn(state,result.id,{decision:'approve',physicalConfirmed:true,note:input.reason},'admin1');result.approvedBy=user.name;const credit=state.credits.find(c=>c.id===result.creditId);credit.approvedBy=user.name;}break;
  }
- case 'return.decide':result=decideReturn(state,input.id,input,'admin1');break;
+ case 'return.decide':result=state.returns.find(r=>r.id===input.id)?.creditNoteReturn?decideCreditReturn(state,input.id,input,user):decideReturn(state,input.id,input,'admin1');break;
  case 'payment.record':result=recordPayment(state,input.type,input.id,input,'admin2');break;
  case 'ppn.pay':result=payPpn(state,input,user);break;
  case 'check.create':result=createCheck(state,input,'admin3');break;
@@ -105,15 +112,18 @@ export function applyCommand(state,user,action,input){
  return result;
 }
 export function validateState(state){
+ const noteIds=new Set();for(const note of state.creditNotes??[]){if(noteIds.has(note.id)||creditNoteRemaining(state,note)<0n)throw failure('Saldo nota kredit negatif atau nomor duplikat.');noteIds.add(note.id);}
+ const allocationIds=new Set();for(const allocation of state.creditApplications??[]){const note=(state.creditNotes??[]).find(n=>n.id===allocation.noteId),doc=(allocation.type==='customer'?state.invoices:state.bills).find(d=>d.id===allocation.documentId);if(allocationIds.has(allocation.id)||!note||!doc||note.type!==allocation.type||note.party!==doc[allocation.type==='customer'?'customer':'supplier']||note.date>doc.date||allocation.date!==doc.date||BigInt(allocation.amount)<=0n)throw failure('Alokasi nota kredit tidak valid.');allocationIds.add(allocation.id);}
+
  for(const b of state.balances){if(!Number.isSafeInteger(b.quantityPcs)||b.quantityPcs<0)throw failure('Stok tidak boleh negatif atau melebihi batas.');const reserved=state.reservations.filter(r=>r.sku===b.sku&&r.warehouseId===b.warehouseId).reduce((s,r)=>s+r.quantityPcs,0);if(reserved>b.quantityPcs)throw failure('Alokasi stok melebihi persediaan.');}
  const inspect=value=>{if(typeof value==='number'&&(!Number.isFinite(value)||Math.abs(value)>Number.MAX_SAFE_INTEGER))throw failure('Angka transaksi melebihi batas aman.');if(value&&typeof value==='object')Object.values(value).forEach(inspect);};inspect(state);
  if(financialReport(state,'0001-01-01','9999-12-31').difference!==0n)throw failure('Transaksi ditolak karena neraca tidak seimbang.');
 }
-function invoiceSettlement(state,i){const b=documentBalance(state,'customer',i.id);const returnTotal=state.credits.filter(c=>c.type==='customer'&&c.sourceId===i.id).reduce((s,c)=>s+BigInt(c.total),0n);return {...i,returnTotal:returnTotal.toString(),netTotal:(BigInt(i.total)-returnTotal).toString(),amountDueAfterReturns:b.due.toString(),remaining:b.remaining.toString(),status:b.status};}
-function billSettlement(state,bill){const b=documentBalance(state,'supplier',bill.id);const returnTotal=state.credits.filter(c=>c.type==='supplier'&&c.sourceId===bill.id).reduce((s,c)=>s+BigInt(c.total),0n);return {...bill,returnTotal:returnTotal.toString(),netTotal:(BigInt(bill.total)-returnTotal).toString(),amountDueAfterReturns:b.due.toString(),remaining:b.remaining.toString(),status:b.status};}
+function invoiceSettlement(state,i){const b=documentBalance(state,'customer',i.id);const returnTotal=state.credits.filter(c=>c.type==='customer'&&c.sourceId===i.id).reduce((s,c)=>s+BigInt(c.total),0n);return {...i,creditNoteApplied:creditApplied(state,'customer',i.id).toString(),returnTotal:returnTotal.toString(),netTotal:(BigInt(i.total)-returnTotal).toString(),amountDueAfterReturns:b.due.toString(),remaining:b.remaining.toString(),status:b.status};}
+function billSettlement(state,bill){const b=documentBalance(state,'supplier',bill.id);const returnTotal=state.credits.filter(c=>c.type==='supplier'&&c.sourceId===bill.id).reduce((s,c)=>s+BigInt(c.total),0n);return {...bill,creditNoteApplied:creditApplied(state,'supplier',bill.id).toString(),returnTotal:returnTotal.toString(),netTotal:(BigInt(bill.total)-returnTotal).toString(),amountDueAfterReturns:b.due.toString(),remaining:b.remaining.toString(),status:b.status};}
 function safeInvoice(i){return {returnTotal:i.returnTotal,netTotal:i.netTotal,amountDueAfterReturns:i.amountDueAfterReturns,remaining:i.remaining,id:i.id,orderId:i.orderId,customer:i.customer,date:i.date,dueDate:i.dueDate,total:i.total,amountDue:i.amountDue,ppn:i.ppn,letterhead:i.letterhead,paymentAccountChoice:i.paymentAccountChoice,paymentBank:i.paymentBank,status:i.status,warehouseId:i.warehouseId,authorizedBy:i.authorizedBy,authorizedAt:i.authorizedAt,discountPercent:i.discountPercent,lines:i.lines.map(l=>({sku:l.sku,name:l.name,quantityPcs:l.quantityPcs,price:l.price,grossPrice:l.grossPrice,subtotal:l.subtotal}))};}
 export function projectState(state,user){
- const result=structuredClone(state);delete result.users;delete result.newArrivalSkus;result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
+ const result=structuredClone(state);delete result.users;delete result.newArrivalSkus;result.creditNotes=(state.creditNotes??[]).map(n=>({...n,remaining:creditNoteRemaining(state,n).toString()}));result.creditNoteBalances={customers:state.customers.map(c=>({party:c.name,amount:creditNoteBalance(state,'customer',c.name).toString()})),suppliers:state.vendors.map(v=>({party:v.name,amount:creditNoteBalance(state,'supplier',v.name).toString()}))};result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
  if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>['Siap dikirim','Printed'].includes(po.status)&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
  if(['admin2','superadmin'].includes(user.role))result.ppnPosition=ppnPaymentPosition(state);
  if(['admin2','superadmin'].includes(user.role))result.invoiceDrafts=state.orders.filter(order=>!state.invoices.some(invoice=>invoice.orderId===order.id)).map(order=>({id:order.id,customer:order.customer,letterhead:order.letterhead??'B',discountPercent:order.discountPercent??'0',paymentTerms:order.paymentTerms}));
@@ -127,7 +137,7 @@ export function projectState(state,user){
    customers:state.customers.filter(c=>c.salesperson===user.name).map(({documentPhotos,...c})=>c),orders,invoices,
    returns:state.returns.filter(r=>r.type==='customer'&&invoiceIds.has(r.sourceId)),payments:state.payments.filter(p=>p.type==='customer'&&invoiceIds.has(p.sourceId)).map(({accountId,...p})=>p),credits:state.credits.filter(c=>c.type==='customer'&&invoiceIds.has(c.sourceId)).map(({costReversal,lines,...c})=>c)};
  }
- if(user.role==='admin3')return {returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,checks:state.checks,accounts:result.accounts,balances:state.balances};
+ if(user.role==='admin3')return {returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,creditNotes:result.creditNotes.filter(n=>n.type==='customer'),checks:state.checks,accounts:result.accounts,balances:state.balances};
  delete result.orders;
  if(user.role!=='admin2'){delete result.invoices;delete result.bills;}
  delete result.financialOpenings;delete result.costPools;

@@ -6,7 +6,7 @@ import {customerKey} from '../src/customer-center-model.js';
 export function averagePayDetail(state,asOf){
  if(!validAgingDate(asOf))throw Error('Tanggal laporan tidak valid.');
  const start=asOf.slice(0,4)+'-01-01';
- const snapshot={...state,invoices:state.invoices.filter(i=>validAgingDate(i.date)&&i.date>=start&&i.date<=asOf),payments:(state.payments??[]).filter(p=>p.date<=asOf),credits:(state.credits??[]).filter(c=>c.date<=asOf),writeOffs:(state.writeOffs??[]).filter(w=>w.date<=asOf)};
+ const snapshot={...state,creditApplications:(state.creditApplications??[]).filter(a=>a.date<=asOf),invoices:state.invoices.filter(i=>validAgingDate(i.date)&&i.date>=start&&i.date<=asOf),payments:(state.payments??[]).filter(p=>p.date<=asOf),credits:(state.credits??[]).filter(c=>c.date<=asOf),writeOffs:(state.writeOffs??[]).filter(w=>w.date<=asOf)};
  const paid=new Map(averageDaysToPay(snapshot).flatMap(c=>c.documents.map(d=>[d.id,d])));
  const groups=new Map();let totalAmount=0n,totalDays=0,paidCount=0;
  for(const invoice of snapshot.invoices){

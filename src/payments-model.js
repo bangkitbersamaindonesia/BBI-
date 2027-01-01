@@ -1,3 +1,4 @@
+import {creditApplied} from './credit-notes.js';
 import { documentTax } from './ppn-model.js';
 const sum=items=>items.reduce((s,r)=>s+BigInt(r.amount),0n);
 export function documentBalance(store,type,id){
@@ -7,8 +8,8 @@ export function documentBalance(store,type,id){
  const tax=v=>documentTax(type,doc,v);
  const total=original+tax(original),due=original-returns+tax(original-returns);
  const paid=sum((store.payments??[]).filter(p=>p.type===type&&p.sourceId===id));const writtenOff=sum((store.writeOffs??[]).filter(p=>p.type===type&&p.sourceId===id));
- const signed=due-paid-writtenOff;const remaining=signed>0n?signed:0n;
- return {doc,total,credits:total-due,due,paid,writtenOff,remaining,creditBalance:signed<0n?-signed:0n,status:remaining===0n?(writtenOff>0n?'SELESAI · WRITE-OFF':'LUNAS'):paid>0n?'DIBAYAR SEBAGIAN':'BELUM LUNAS'};
+ const creditNoteApplied=creditApplied(store,type,id);const signed=due-paid-writtenOff-creditNoteApplied;const remaining=signed>0n?signed:0n;
+ return {doc,total,credits:total-due,due,creditNoteApplied,paid,writtenOff,remaining,creditBalance:signed<0n?-signed:0n,status:remaining===0n?(writtenOff>0n?'SELESAI · WRITE-OFF':'LUNAS'):paid>0n?'DIBAYAR SEBAGIAN':'BELUM LUNAS'};
 }
 export function recordPayment(store,type,id,input,role){
  if(role!=='admin2')throw Error('Hanya Admin 2 yang dapat mencatat pembayaran / write-off.');

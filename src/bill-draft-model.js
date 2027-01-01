@@ -1,3 +1,4 @@
+import {applyCreditNotes} from './credit-notes.js';
 import {paymentDueDate} from './payment-due-date.js';
 import { receiveSupplierGoods } from './fulfillment-model.js';
 import { recordSupplierResponse } from './supplier-model.js';
@@ -44,5 +45,6 @@ export function finalizeBillDraft(store,poId,input,role){
  }
  if(bill){bill.warehouseId='lebak';bill.authorizedBy='Admin 2';bill.authorizedAt=new Date().toISOString();bill.status='BELUM LUNAS';receiveSupplierGoods(copy,poId,'admin1');draft.status='Selesai';draft.history.push({action:'PO selesai setelah bills diotorisasi dan disimpan Admin 2',billId:bill.id,at:bill.authorizedAt});}
  result.response.authorizedBy='Admin 2';result.response.authorizedAt=new Date().toISOString();
+ if(bill)applyCreditNotes(copy,'supplier',bill);
  Object.assign(store,copy);return {...result,bill};
 }

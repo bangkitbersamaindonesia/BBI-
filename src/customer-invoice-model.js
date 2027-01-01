@@ -1,3 +1,4 @@
+import {applyCreditNotes} from './credit-notes.js';
 import {invoiceLossLines} from './customer-loss-sales.js';
 import {invoiceBank} from '../server/public/invoice-bank.js';
 import {paymentDueDate} from './payment-due-date.js';
@@ -29,5 +30,5 @@ export function issueCustomerInvoice(store,orderId,input,role){
  if(input.priceLevel!==undefined)invoice.priceLevel=input.priceLevel;
  invoice.warehouseId='lebak';invoice.authorizedBy='Admin 2';invoice.authorizedAt=new Date().toISOString();
  invoice.discountPercent=calculated.percent;invoice.letterhead=letterhead;invoice.issuedBy='Admin 2';invoice.status='BELUM LUNAS';invoice.dpp=letterhead==='A'?Number(calculated.dpp):0;invoice.ppn=letterhead==='A'?Number(calculated.ppn):0;const payable=calculated.total+BigInt(invoice.ppn);if(payable>BigInt(Number.MAX_SAFE_INTEGER))throw Error('Jumlah invoice melebihi batas aman.');invoice.amountDue=Number(payable);
- order.history.push({action:`Invoice diotorisasi dan disimpan Admin 2; stok dikurangi dari Gudang Lebak, opsi ${letterhead}, diskon ${calculated.percent}%`,at:new Date().toISOString()});for(const po of copy.purchaseOrders.filter(p=>p.orderId===orderId&&p.authorizedBy)){if(!po.completedByInvoiceId){po.status='Selesai';po.completedByInvoiceId=invoice.id;po.history.push({action:'PO selesai setelah invoice customer diotorisasi dan disimpan Admin 2',invoiceId:invoice.id,at:invoice.authorizedAt});}}Object.assign(store,copy);return result;
+ order.history.push({action:`Invoice diotorisasi dan disimpan Admin 2; stok dikurangi dari Gudang Lebak, opsi ${letterhead}, diskon ${calculated.percent}%`,at:new Date().toISOString()});for(const po of copy.purchaseOrders.filter(p=>p.orderId===orderId&&p.authorizedBy)){if(!po.completedByInvoiceId){po.status='Selesai';po.completedByInvoiceId=invoice.id;po.history.push({action:'PO selesai setelah invoice customer diotorisasi dan disimpan Admin 2',invoiceId:invoice.id,at:invoice.authorizedAt});}}applyCreditNotes(copy,'customer',invoice);Object.assign(store,copy);return result;
 }

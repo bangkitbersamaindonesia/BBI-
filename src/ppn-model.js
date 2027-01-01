@@ -15,6 +15,7 @@ export function ppnSummary(store){
    if(reversal)entries.push({sourceId:credit.id??doc.id,date:credit.date,accountId:type==='supplier'?'PPN-IN':'PPN-OUT',description:type==='supplier'?'Koreksi PPN retur supplier':'Koreksi PPN retur customer',delta:-sign*reversal});tax=after;
   }
  }
+ for(const n of store.creditNotes??[]){const amount=BigInt(n.ppnAmount??0);if(amount)entries.push({sourceId:n.id,date:n.date,accountId:n.type==='customer'?'PPN-OUT':'PPN-IN',description:'PPN nota kredit retur',delta:n.type==='customer'?amount:-amount});}
  for(const c of store.checks??[])if(c.expenseAccountId==='PPN-OUT')entries.push({sourceId:c.reference,date:c.date,accountId:'PPN-OUT',description:'Setoran PPN dari bank',delta:BigInt(c.amount)});
  const increases=entries.filter(e=>e.delta>0n).reduce((s,e)=>s+e.delta,0n),decreases=entries.filter(e=>e.delta<0n).reduce((s,e)=>s-e.delta,0n);
  const input=entries.filter(e=>e.accountId==='PPN-IN').reduce((s,e)=>s+e.delta,0n),output=entries.filter(e=>e.accountId==='PPN-OUT').reduce((s,e)=>s+e.delta,0n);const paid=(store.checks??[]).filter(c=>c.expenseAccountId==='PPN-OUT').reduce((s,c)=>s+BigInt(c.amount),0n);const net=input+output;return {entries,increases,decreases,input,output,outputBeforePayments:output-paid,paid,net,payable:net<0n?-net:0n,overpaid:net>0n?net:0n};
