@@ -7,7 +7,7 @@ import {demoStore} from '../src/demo-store.js';
 export const encode=value=>JSON.stringify(value,(_,v)=>typeof v==='bigint'?v.toString():v);
 export const hash=value=>createHash('sha256').update(value).digest('hex');
 export function initialState(demo=false){
- const state=structuredClone(demoStore);state.users=[];state.creditNotes=[];state.creditApplications=[];
+ const state=structuredClone(demoStore);state.users=[];state.creditNotes=[];state.creditApplications=[];state.deliveryConfirmations=[];
  if(!demo){for(const key of Object.keys(state)){if(Array.isArray(state[key])&&key!=='accounts')state[key]=[];}state.costPools={};}
  return state;
 }
@@ -63,6 +63,11 @@ export function openDatabase(file){
   const before=readState(db),old=encode(before.state);before.state.creditNotes??=[];before.state.creditApplications??=[];const after=encode(before.state);
   if(after!==old){db.prepare('UPDATE state SET body=?,revision=revision+1 WHERE id=1').run(after);appendAudit(db,'system','migration.standalone-credit-notes',before.revision+1,old,after);}
   db.prepare('INSERT INTO schema_migrations VALUES(8,?)').run(new Date().toISOString());
+ }
+ if(!db.prepare('SELECT version FROM schema_migrations WHERE version=9').get()){
+  const before=readState(db),old=encode(before.state);before.state.deliveryConfirmations??=[];const after=encode(before.state);
+  if(after!==old){db.prepare('UPDATE state SET body=?,revision=revision+1 WHERE id=1').run(after);appendAudit(db,'system','migration.delivery-confirmations',before.revision+1,old,after);}
+  db.prepare('INSERT INTO schema_migrations VALUES(9,?)').run(new Date().toISOString());
  }
  db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');db.close();throw e;}
  return db;

@@ -1,3 +1,4 @@
+import {confirmShipping,shippingWorkspace} from './shipping-confirmations.mjs';
 import {orderTracking} from './order-tracking.mjs';
 import {payCommission} from './commission-payments.mjs';
 import {requestCreditReturn,decideCreditReturn,creditApplied,creditNoteBalance,creditNoteRemaining} from '../src/credit-notes.js';
@@ -27,7 +28,7 @@ export const permissions={
  'po.create':['admin1','superadmin'],'po.edit':['admin1','superadmin'],'po.approve':['admin1','superadmin'],'po.print':['admin1','admin2','superadmin'],
  'bill.finalize':['admin2','superadmin'],'invoice.issue':['admin2','superadmin'],
  'credit-note.request':['admin1','admin3','superadmin'],'return.request':['admin1','admin3','superadmin'],'return.decide':['admin1','superadmin'],
- 'commission.pay':['superadmin'],'ppn.pay':['admin2','superadmin'],'payment.record':['admin2','superadmin'],'check.create':['admin3','superadmin']
+ 'shipping.confirm':['admin3','superadmin'],'commission.pay':['superadmin'],'ppn.pay':['admin2','superadmin'],'payment.record':['admin2','superadmin'],'check.create':['admin3','superadmin']
 };
 function permit(user,action){if(!permissions[action]?.includes(user.role))throw failure('Anda tidak memiliki akses untuk tindakan ini.',403);}
 export function applyCommand(state,user,action,input){
@@ -108,6 +109,7 @@ export function applyCommand(state,user,action,input){
  case 'payment.record':result=recordPayment(state,input.type,input.id,input,'admin2');break;
  case 'commission.pay':result=payCommission(state,input,user);break;
  case 'ppn.pay':result=payPpn(state,input,user);break;
+ case 'shipping.confirm':result=confirmShipping(state,input,user);break;
  case 'check.create':result=createCheck(state,input,'admin3');break;
  default:throw failure('Tindakan tidak dikenal.',404);
  }
@@ -130,6 +132,8 @@ export function projectState(state,user){
  if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>['Siap dikirim','Printed'].includes(po.status)&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,taxOption:po.taxOption,discountPercent:po.discountPercent??'0',warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
  if(['admin2','superadmin'].includes(user.role))result.ppnPosition=ppnPaymentPosition(state);
  if(['admin2','superadmin'].includes(user.role))result.invoiceDrafts=state.orders.filter(order=>!state.invoices.some(invoice=>invoice.orderId===order.id)).map(order=>({id:order.id,customer:order.customer,letterhead:order.letterhead??'B',discountPercent:order.discountPercent??'0',paymentTerms:order.paymentTerms}));
+ delete result.deliveryConfirmations;
+ if(['admin3','superadmin'].includes(user.role))result.shippingWorkspace=shippingWorkspace(state);
  if(user.role==='superadmin'){result.orderTracking=orderTracking(state,user);return result;}
  // Accounting chart is only sent as operational bank/expense selectors to admins.
  result.accounts=result.accounts.filter(a=>['cash_bank','expense'].includes(a.group)||a.id==='PPN-OUT');
@@ -140,7 +144,7 @@ export function projectState(state,user){
    orderTracking:orderTracking(state,user),customers:state.customers.filter(c=>c.salesperson===user.name).map(({documentPhotos,...c})=>c),orders,invoices,
    returns:state.returns.filter(r=>r.type==='customer'&&invoiceIds.has(r.sourceId)),payments:state.payments.filter(p=>p.type==='customer'&&invoiceIds.has(p.sourceId)).map(({accountId,...p})=>p),credits:state.credits.filter(c=>c.type==='customer'&&invoiceIds.has(c.sourceId)).map(({costReversal,lines,...c})=>c)};
  }
- if(user.role==='admin3')return {returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,creditNotes:result.creditNotes.filter(n=>n.type==='customer'),checks:state.checks,accounts:result.accounts,balances:state.balances};
+ if(user.role==='admin3')return {shippingWorkspace:result.shippingWorkspace,returns:state.returns.filter(r=>r.type==='customer'),products:state.products,customers:state.customers,creditNotes:result.creditNotes.filter(n=>n.type==='customer'),checks:state.checks,accounts:result.accounts,balances:state.balances};
  delete result.orders;
  if(user.role!=='admin2'){delete result.invoices;delete result.bills;}
  delete result.financialOpenings;delete result.costPools;
