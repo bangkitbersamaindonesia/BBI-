@@ -245,7 +245,7 @@ test('supplier Write Off account rename is audited and idempotent across databas
 });
 
 test('every report is Super Admin only, financial statements have independent titles and rows',async t=>{
- const f=await fixture();t.after(()=>f.db.close());const kinds=['sales','financial','balance-sheet','profit-loss','ar','ap','balances','average-pay','tax-payments'];
+ const f=await fixture();t.after(()=>f.db.close());const kinds=['sales','financial','balance-sheet','profit-loss','ar','ap','balances','average-pay','tax-payments','commission'];
  for(const name of ['doni','lutfi','admin1','admin2','admin3']){const h=await f.login(name);for(const kind of kinds)assert.equal((await request(f.app,'/api/report?kind='+kind+'&preset=month&start=2026-12-01&end=2026-12-03',{headers:h})).status,403,name+' '+kind);}
  const h=await f.login('super');
  for(const [kind,title]of [['balance-sheet','Balance Sheet'],['profit-loss','Profit & Loss']]){
@@ -396,4 +396,15 @@ test('standalone return credit commands are role-scoped and idempotent, without 
  const decision={id:s.returns[0].id,decision:'approve',physicalConfirmed:true,note:'Diterima dan disetujui di Lebak',warehouseId:'lebak'},approveOnce={requestId:'standalone-credit-approval-once',revision:readState(f.db).revision};assert.equal((await f.command(a1,'return.decide',decision,approveOnce)).status,200);assert.equal((await f.command(a1,'return.decide',decision,approveOnce)).status,200);
  s=readState(f.db).state;assert.equal(s.creditNotes.length,1);assert.equal(s.creditNotes[0].amount,'277500');assert.equal(f.db.prepare('SELECT count(*) n FROM journals WHERE source=?').get(s.creditNotes[0].id).n,1);const view=(await request(f.app,'/api/state',{headers:a2})).body.state;assert.equal(view.creditNotes[0].remaining,'277500');assert.equal(view.creditNoteBalances.customers.find(c=>c.party==='Toko Demo Lebak').amount,'277500');verifyAudit(f.db);
  const bad={...input,type:'supplier',party:'Vendor Demo Sandang',ppnAmount:'0',physicalConfirmed:true,approveNow:true,lines:[{sku:'OXF-BLK-XL',quantityPcs:99999,selected:true}]},snapshot=encode(readState(f.db));assert.notEqual((await f.command(a1,'credit-note.request',bad)).status,200);assert.equal(encode(readState(f.db)),snapshot);
+});
+test('commission API counts cash only at settlement and remains read-only',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const sales=await f.login('doni'),admin=await f.login('admin2'),superuser=await f.login('super');
+ const run=async(h,a,i)=>{const r=await f.command(h,a,i);assert.equal(r.status,200,encode(r.body));};
+ await run(sales,'so.create',{customer:'Toko Demo Lebak',deliveryDate:'2026-11-01',letterhead:'B',lines:[{sku:'OXF-BLK-XL',qty:1}]});let s=readState(f.db).state;
+ await run(admin,'invoice.issue',{id:s.orders[0].id,date:'2026-11-01',priceLevel:'R',discountPercent:'0',final:true,authorized:true,lines:[{sku:'OXF-BLK-XL',quantityPcs:1,price:100000}]});s=readState(f.db).state;const invoice=s.invoices[0],accountId=s.accounts.find(a=>a.group==='cash_bank').id,half=BigInt(invoice.total)/2n;
+ await run(admin,'payment.record',{type:'customer',id:invoice.id,date:'2026-11-30',amount:String(half),accountId,reference:'COM-1'});
+ assert.equal((await request(f.app,'/api/report?kind=commission&month=2026-11',{headers:superuser})).body.totalCommission,'0');
+ await run(admin,'payment.record',{type:'customer',id:invoice.id,date:'2026-12-31',amount:String(BigInt(invoice.total)-half),accountId,reference:'COM-2'});
+ const before=encode(readState(f.db));const result=await request(f.app,'/api/report?kind=commission&month=2026-12',{headers:superuser});assert.equal(result.status,200);assert.equal(result.body.records[0].salesperson,'Doni');assert.equal(result.body.totalBasis,String(invoice.total));assert.equal(encode(readState(f.db)),before);
+ assert.equal((await request(f.app,'/api/report?kind=commission&month=2026-13',{headers:superuser})).status,400);
 });

@@ -21,7 +21,7 @@ export function issueCustomerInvoice(store,orderId,input,role){
  const result=dispatchCustomerOrder(copy,orderId,{warehouseId:'lebak',allowInvoiceEdits:true,date:input.date,final:input.final===true,customerApproved:input.customerApproved===true,lines,additionalLines},'admin1');
  if(!result.invoice)throw Error('Tidak ada barang untuk invoice.');
  order.lines=sourceLines;
- const invoice=result.invoice;invoice.customerLossSales=invoiceLossLines({...order,lines:sourceLines},invoice);invoice.paymentBank=paymentBank;if(letterhead==='B')invoice.paymentAccountChoice=input.paymentAccountChoice;
+ const invoice=result.invoice;invoice.salesperson=order.salesperson;invoice.customerLossSales=invoiceLossLines({...order,lines:sourceLines},invoice);invoice.paymentBank=paymentBank;if(letterhead==='B')invoice.paymentAccountChoice=input.paymentAccountChoice;
  const customer=copy.customers?.find(c=>c.name===order.customer);
  const dueDate=paymentDueDate(invoice.date,order.paymentTerms??customer?.terms);
  if(dueDate)invoice.dueDate=dueDate;
