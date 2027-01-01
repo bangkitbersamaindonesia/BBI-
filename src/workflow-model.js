@@ -1,3 +1,4 @@
+import {purchaseTax} from './purchase-tax.js';
 import { previewInvoiceAmounts } from './invoice-preview-model.js';
 import { submitOrder,reviewOrder,createPurchaseOrder,nextPurchaseOrderId } from './sales-model.js';
 import { WAREHOUSES } from './sku-model.js';
@@ -79,13 +80,14 @@ export function editPurchaseOrder(store,id,input,role){
  const discounted=previewInvoiceAmounts({lines},[],discountPercent);
  for(let i=0;i<lines.length;i++){lines[i].grossPrice=lines[i].price;lines[i].price=Number(discounted.lines[i].discountedPrice);lines[i].subtotal=Number(discounted.lines[i].discountedSubtotal);}
  total=Number(discounted.total);if(!Number.isSafeInteger(total))throw Error('Total PO melebihi batas aman.');
- const before={discountPercent:po.discountPercent,paymentTerms:po.paymentTerms,supplier:po.supplier,warehouseId:po.warehouseId,lines:structuredClone(po.lines),total:po.total};
- Object.assign(po,{supplier,warehouseId:input.warehouseId,lines,total,discountPercent,paymentTerms,savedAt:new Date().toISOString()});
- po.history.push({action:'Draft PO diubah Admin 1 sebelum otorisasi',before,after:{discountPercent,paymentTerms,supplier,warehouseId:po.warehouseId,lines:structuredClone(lines),total},at:new Date().toISOString()});return po;
+ const taxOption=input.taxOption??po.taxOption;const tax=taxOption===undefined?{}:purchaseTax(total,taxOption);
+ const before={taxOption:po.taxOption,discountPercent:po.discountPercent,paymentTerms:po.paymentTerms,supplier:po.supplier,warehouseId:po.warehouseId,lines:structuredClone(po.lines),total:po.total};
+ Object.assign(po,{...(taxOption===undefined?{}:{taxOption,...tax}),supplier,warehouseId:input.warehouseId,lines,total,discountPercent,paymentTerms,savedAt:new Date().toISOString()});
+ po.history.push({action:'Draft PO diubah Admin 1 sebelum otorisasi',before,after:{taxOption,...tax,discountPercent,paymentTerms,supplier,warehouseId:po.warehouseId,lines:structuredClone(lines),total},at:new Date().toISOString()});return po;
 }
 export function purchaseOrderText(po){
  if(!po||po.status==='Draft'||!po.authorizedBy)throw Error('PO harus diotorisasi Admin 1 sebelum dicetak / diunduh.');
- return `PURCHASE ORDER DEMO\n${po.id}\nSupplier: ${po.supplier}\nSO: ${po.orderId??'Pengisian stok · tanpa SO'}\nGudang: ${po.warehouseId}\nOtorisasi: ${po.authorizedBy}\nDiskon: ${po.discountPercent??0}%\nTerm of payment: ${po.paymentTerms??'Belum ditentukan'}\n\n${po.lines.map(l=>`${l.sku} | ${l.quantityPcs} pcs | Rp ${l.price}/pcs | Rp ${l.subtotal}`).join('\n')}\n\nTotal barang: Rp ${po.total}\nPengiriman ke supplier dilakukan di luar aplikasi demo.\n`;
+ return `PURCHASE ORDER DEMO\n${po.id}\nSupplier: ${po.supplier}\nSO: ${po.orderId??'Pengisian stok · tanpa SO'}\nGudang: ${po.warehouseId}\nOtorisasi: ${po.authorizedBy}\nDiskon: ${po.discountPercent??0}%\nTerm of payment: ${po.paymentTerms??'Belum ditentukan'}\n\n${po.lines.map(l=>`${l.sku} | ${l.quantityPcs} pcs | Rp ${l.price}/pcs | Rp ${l.subtotal}`).join('\n')}\n\nTotal barang: Rp ${po.total}\n${po.taxOption==='A'?`DPP nilai lain2: Rp ${po.dpp}\nPPN 12%: Rp ${po.ppnAmount}\nJumlah PO: Rp ${po.amountDue}\n`:po.taxOption==='B'?`Tanpa PPN\nJumlah PO: Rp ${po.amountDue}\n`:''}Pengiriman ke supplier dilakukan di luar aplikasi demo.\n`;
 }
 export function createStockPurchaseOrder(store,input,role){
  if(role!=='admin1')throw Error('Hanya Admin 1 yang dapat membuat PO pengisian stok.');

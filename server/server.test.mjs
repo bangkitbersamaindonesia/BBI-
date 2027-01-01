@@ -245,7 +245,7 @@ test('supplier Write Off account rename is audited and idempotent across databas
 });
 
 test('every report is Super Admin only, financial statements have independent titles and rows',async t=>{
- const f=await fixture();t.after(()=>f.db.close());const kinds=['sales','financial','balance-sheet','profit-loss','ar','ap','balances','average-pay'];
+ const f=await fixture();t.after(()=>f.db.close());const kinds=['sales','financial','balance-sheet','profit-loss','ar','ap','balances','average-pay','tax-payments'];
  for(const name of ['doni','lutfi','admin1','admin2','admin3']){const h=await f.login(name);for(const kind of kinds)assert.equal((await request(f.app,'/api/report?kind='+kind+'&preset=month&start=2026-12-01&end=2026-12-03',{headers:h})).status,403,name+' '+kind);}
  const h=await f.login('super');
  for(const [kind,title]of [['balance-sheet','Balance Sheet'],['profit-loss','Profit & Loss']]){
