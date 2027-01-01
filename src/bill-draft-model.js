@@ -38,13 +38,13 @@ export function finalizeBillDraft(store,poId,input,role){
  const sourceOrder=copy.orders.find(o=>o.id===po.orderId);if(sourceOrder)sourceOrder.status=copy.shipments.some(s=>s.orderId===po.orderId)?store.orders.find(o=>o.id===po.orderId).status:result.losses.length?'Ada loss sales':'Menunggu barang supplier';
  if(po.purpose==='stock_replenishment')for(const loss of result.losses)loss.origin='stock_replenishment';
  draft.history.push({action:'Draft bills dari PO dikoreksi, diotorisasi dan disimpan Admin 2; barang masuk Gudang Lebak',billLines:structuredClone(rows),at:new Date().toISOString()});
- const calculated=po.taxOption===undefined?null:purchaseTax(bill?.total??0,po.taxOption);const taxRaw=calculated?.ppnAmount??String(input.ppnAmount??'0').trim();if(!/^\d+$/.test(taxRaw))throw Error('PPN bills harus rupiah bulat tidak negatif.');if(!bill&&BigInt(taxRaw)>0n)throw Error('PPN tidak dapat dicatat tanpa bills barang.');if(bill){if(calculated){bill.taxOption=po.taxOption;bill.dpp=calculated.dpp;}bill.ppnAmount=BigInt(taxRaw).toString();bill.amountDue=(BigInt(bill.total)+BigInt(taxRaw)).toString();}
+ const taxOption=po.taxOption??input.taxOption;const calculated=taxOption===undefined?null:purchaseTax(bill?.total??0,taxOption);const taxRaw=calculated?.ppnAmount??String(input.ppnAmount??'0').trim();if(!/^\d+$/.test(taxRaw))throw Error('PPN bills harus rupiah bulat tidak negatif.');if(!bill&&BigInt(taxRaw)>0n)throw Error('PPN tidak dapat dicatat tanpa bills barang.');if(bill){if(calculated){bill.taxOption=taxOption;bill.dpp=calculated.dpp;}bill.ppnAmount=BigInt(taxRaw).toString();bill.amountDue=(BigInt(bill.total)+BigInt(taxRaw)).toString();}
  if(bill){
   const vendor=copy.vendors?.find(v=>v.name.trim().toLowerCase()===po.supplier.trim().toLowerCase());
   const dueDate=paymentDueDate(bill.date,po.paymentTerms) ?? paymentDueDate(bill.date,vendor?.terms);
   if(dueDate)bill.dueDate=dueDate;
  }
- if(bill){bill.warehouseId='lebak';bill.authorizedBy='Admin 2';bill.authorizedAt=new Date().toISOString();bill.status='BELUM LUNAS';receiveSupplierGoods(copy,poId,'admin1');draft.status='Selesai';draft.history.push({action:'PO selesai setelah bills diotorisasi dan disimpan Admin 2',billId:bill.id,at:bill.authorizedAt});}
+ if(bill){bill.discountPercent=po.discountPercent??'0';bill.warehouseId='lebak';bill.authorizedBy='Admin 2';bill.authorizedAt=new Date().toISOString();bill.status='BELUM LUNAS';receiveSupplierGoods(copy,poId,'admin1');draft.status='Selesai';draft.history.push({action:'PO selesai setelah bills diotorisasi dan disimpan Admin 2',billId:bill.id,at:bill.authorizedAt});}
  result.response.authorizedBy='Admin 2';result.response.authorizedAt=new Date().toISOString();
  if(bill)applyCreditNotes(copy,'supplier',bill);
  Object.assign(store,copy);return {...result,bill};
