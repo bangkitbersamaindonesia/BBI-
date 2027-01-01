@@ -126,7 +126,7 @@ export function createApp(db,config=configuration(),options={}){
     if(['balance-sheet','profit-loss'].includes(kind))report=financialStatement(state,kind,url.searchParams.get('preset')??'custom',asOf,{start,end:asOf});
     else if(kind==='financial'){const preset=url.searchParams.get('preset')??'custom',period=reportPeriod(preset,asOf,{start,end:asOf});report={period,current:financialReport(state,period.start,period.end),previous:financialReport(state,period.previousStart,period.previousEnd)};}
     else if(kind==='ar')report={...arAgingSummary(state,asOf),kind:'ar'};else if(kind==='ap')report={...apAgingSummary(state,asOf),kind:'ap'};else if(kind==='average-pay')report=averagePayDetail(state,asOf);
-    else if(kind==='commission')report=commissionReport(state,url.searchParams.get('month')??asOf.slice(0,7),new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+    else if(kind==='commission')report=commissionReport(state,url.searchParams.get('month')??asOf.slice(0,7),new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),url.searchParams.get('frequency')??'monthly');
     else if(kind==='tax-payments')report=taxCashPayments(state,start,asOf);
     else if(kind==='loss-sales')report=customerLossSalesReport(state,start,asOf);
     else if(kind==='balances')report={customers:state.invoices.map(i=>documentBalance(state,'customer',i.id)),vendors:state.bills.map(i=>documentBalance(state,'supplier',i.id))};else throw failure('Laporan tidak ditemukan.',404);

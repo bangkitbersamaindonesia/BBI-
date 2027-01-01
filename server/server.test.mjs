@@ -416,5 +416,10 @@ test('commission API counts cash only at settlement and remains read-only',async
  const checks=readState(f.db).state.checks.filter(c=>c.purpose==='sales-commission');assert.equal(checks.length,1);const journal=JSON.parse(f.db.prepare('SELECT body FROM journals WHERE source=?').get(checks[0].id).body);assert(journal.some(l=>l.account==='bank:'+accountId&&l.credit==='1000'));assert(journal.some(l=>l.account.startsWith('expense:')&&l.debit==='1000'));verifyAudit(f.db);
  const profitAfter=financialReport(readState(f.db).state,'2026-12-01','2026-12-31');assert.equal(profitAfter.netProfit,profitBefore.netProfit-1000n);assert.equal(profitAfter.bank,profitBefore.bank-1000n);assert.equal(profitAfter.difference,0n);
  await run(superuser,'commission.pay',{...commissionInput,amount:doniRow.remaining,reference:'COMM-PAY-2'});assert.notEqual((await f.command(superuser,'commission.pay',{...commissionInput,amount:'1',reference:'COMM-PAY-3'})).status,200);
+ const quarterly=await request(f.app,'/api/report?kind=commission&month=2026-12&frequency=quarterly',{headers:superuser});assert.equal(quarterly.status,200);assert.equal(quarterly.body.start,'2026-10-01');assert.equal(quarterly.body.ratePercent,1);assert.equal(quarterly.body.totalPaid,'0');
+ assert.equal((await request(f.app,'/api/report?kind=commission&month=2026-11&frequency=quarterly',{headers:superuser})).status,400);
+ const quarterPay={...commissionInput,frequency:'quarterly',amount:quarterly.body.totalCommission,reference:'QUARTER-1'};
+ const quarterRevision=readState(f.db).revision;assert.equal((await f.command(superuser,'commission.pay',quarterPay,{revision:quarterRevision,requestId:'quarter-payment-retry-12345'})).status,200);assert.equal((await f.command(superuser,'commission.pay',quarterPay,{revision:quarterRevision,requestId:'quarter-payment-retry-12345'})).status,200);
+ assert.equal((await request(f.app,'/api/report?kind=commission&month=2026-12&frequency=quarterly',{headers:superuser})).body.rows.find(r=>r.salesperson==='Doni').remaining,'0');verifyAudit(f.db);
  assert.equal((await request(f.app,'/api/report?kind=commission&month=2026-13',{headers:superuser})).status,400);
 });
