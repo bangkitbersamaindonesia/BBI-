@@ -423,3 +423,20 @@ test('commission API counts cash only at settlement and remains read-only',async
  assert.equal((await request(f.app,'/api/report?kind=commission&month=2026-12&frequency=quarterly',{headers:superuser})).body.rows.find(r=>r.salesperson==='Doni').remaining,'0');verifyAudit(f.db);
  assert.equal((await request(f.app,'/api/report?kind=commission&month=2026-13',{headers:superuser})).status,400);
 });
+test('sales dashboard tracks SO through PO save/authorization/print, receipt and invoice with owner isolation',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const doni=await f.login('doni'),lutfi=await f.login('lutfi'),a1=await f.login('admin1'),a2=await f.login('admin2');
+ const run=async(h,a,i)=>{const r=await f.command(h,a,i);assert.equal(r.status,200,encode(r.body));};
+ const tracking=async()=>{const r=await request(f.app,'/api/state',{headers:doni});assert.equal(r.status,200);return r.body.state.orderTracking;};
+ await run(doni,'so.create',{customer:'Toko Demo Lebak',deliveryDate:'2026-11-26',letterhead:'B',lines:[{sku:'OXF-BLK-XL',qty:200}]});const initial=readState(f.db).state,order=initial.orders[0],po=initial.purchaseOrders[0];
+ assert.match((await tracking())[0].current,/menunggu Admin 1/);assert.equal((await request(f.app,'/api/state',{headers:lutfi})).body.state.orderTracking.length,0);
+ assert.notEqual((await f.command(a1,'po.print',{id:po.id})).status,200);
+ await run(a1,'po.edit',{id:po.id,supplier:'Vendor Demo Sandang',warehouseId:'lebak',discountPercent:'0',paymentTerms:'Net 30',taxOption:'B',lines:po.lines});
+ assert.equal((await tracking())[0].steps[2].status,'waiting');await run(a1,'po.approve',{id:po.id});assert.equal((await tracking())[0].steps[2].status,'done');assert.equal((await tracking())[0].steps[3].status,'waiting');
+ const invoiceInput={id:order.id,date:'2026-11-26',priceLevel:'R',discountPercent:'0',final:true,authorized:true,lines:[{sku:'OXF-BLK-XL',quantityPcs:200}]};const before=encode(readState(f.db));assert.notEqual((await f.command(a2,'invoice.issue',invoiceInput)).status,200);assert.equal(encode(readState(f.db)),before);
+ await run(a1,'po.print',{id:po.id});assert.equal((await tracking())[0].steps[3].status,'done');
+ await run(a2,'bill.finalize',{id:po.id,billReference:'TRACK-BILL-1',responseDate:'2026-11-26',authorized:true,final:true,lines:[{sku:'OXF-BLK-XL',quantityPcs:56,price:85000}]});
+ assert.equal((await tracking())[0].steps[4].status,'done');assert.match((await tracking())[0].current,/menunggu invoice/);assert.equal(readState(f.db).state.balances.find(b=>b.sku==='OXF-BLK-XL'&&b.warehouseId==='lebak').quantityPcs,200);
+ await run(a2,'invoice.issue',invoiceInput);const row=(await tracking())[0];assert.equal(row.steps[5].status,'done');assert.equal(row.invoiceIssued,true);assert.match(row.current,/siap packing/);assert.equal(readState(f.db).state.balances.find(b=>b.sku==='OXF-BLK-XL'&&b.warehouseId==='lebak').quantityPcs,0);
+ const text=encode(row);for(const secret of ['Vendor Demo Sandang','85000','costTotal','grossProfit','purchasePrice'])assert(!text.includes(secret));assert.equal((await request(f.app,'/api/report?kind=financial',{headers:doni})).status,403);
+ assert.equal((await request(f.app,'/api/state',{headers:a1})).body.state.orderTracking,undefined);verifyAudit(f.db);
+});
