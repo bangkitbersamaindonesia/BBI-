@@ -1,3 +1,4 @@
+import {payCommission} from './commission-payments.mjs';
 import {requestCreditReturn,decideCreditReturn,creditApplied,creditNoteBalance,creditNoteRemaining} from '../src/credit-notes.js';
 import {submitSalesWorkflow,editSalesWorkflow,deleteSalesWorkflow,editPurchaseOrder,createStockPurchaseOrder} from '../src/workflow-model.js';
 import {readyPurchaseOrder} from '../src/sales-model.js';
@@ -25,7 +26,7 @@ export const permissions={
  'po.create':['admin1','superadmin'],'po.edit':['admin1','superadmin'],'po.approve':['admin1','superadmin'],'po.print':['admin1','admin2','superadmin'],
  'bill.finalize':['admin2','superadmin'],'invoice.issue':['admin2','superadmin'],
  'credit-note.request':['admin1','admin3','superadmin'],'return.request':['admin1','admin3','superadmin'],'return.decide':['admin1','superadmin'],
- 'ppn.pay':['admin2','superadmin'],'payment.record':['admin2','superadmin'],'check.create':['admin3','superadmin']
+ 'commission.pay':['superadmin'],'ppn.pay':['admin2','superadmin'],'payment.record':['admin2','superadmin'],'check.create':['admin3','superadmin']
 };
 function permit(user,action){if(!permissions[action]?.includes(user.role))throw failure('Anda tidak memiliki akses untuk tindakan ini.',403);}
 export function applyCommand(state,user,action,input){
@@ -104,6 +105,7 @@ export function applyCommand(state,user,action,input){
  }
  case 'return.decide':result=state.returns.find(r=>r.id===input.id)?.creditNoteReturn?decideCreditReturn(state,input.id,input,user):decideReturn(state,input.id,input,'admin1');break;
  case 'payment.record':result=recordPayment(state,input.type,input.id,input,'admin2');break;
+ case 'commission.pay':result=payCommission(state,input,user);break;
  case 'ppn.pay':result=payPpn(state,input,user);break;
  case 'check.create':result=createCheck(state,input,'admin3');break;
  default:throw failure('Tindakan tidak dikenal.',404);

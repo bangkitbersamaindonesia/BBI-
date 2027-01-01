@@ -1,3 +1,4 @@
+import {financialReport} from '../src/financial-reports-model.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
@@ -406,5 +407,14 @@ test('commission API counts cash only at settlement and remains read-only',async
  assert.equal((await request(f.app,'/api/report?kind=commission&month=2026-11',{headers:superuser})).body.totalCommission,'0');
  await run(admin,'payment.record',{type:'customer',id:invoice.id,date:'2026-12-31',amount:String(BigInt(invoice.total)-half),accountId,reference:'COM-2'});
  const before=encode(readState(f.db));const result=await request(f.app,'/api/report?kind=commission&month=2026-12',{headers:superuser});assert.equal(result.status,200);assert.equal(result.body.records[0].salesperson,'Doni');assert.equal(result.body.totalBasis,String(invoice.total));assert.equal(encode(readState(f.db)),before);
+ const commissionInput={month:'2026-12',salesperson:'Doni',date:'2026-12-31',bankAccountId:accountId,amount:'1000',reference:'COMM-PAY-1'};
+ for(const name of ['doni','lutfi','admin1','admin2','admin3'])assert.equal((await f.command(await f.login(name),'commission.pay',commissionInput)).status,403);
+ const revision=readState(f.db).revision,requestId='commission-retry-1234567890',profitBefore=financialReport(readState(f.db).state,'2026-12-01','2026-12-31');assert.equal((await f.command(superuser,'commission.pay',commissionInput,{revision,requestId})).status,200);assert.equal((await f.command(superuser,'commission.pay',commissionInput,{revision,requestId})).status,200);
+ const afterPayment=encode(readState(f.db));assert.notEqual((await f.command(superuser,'commission.pay',commissionInput)).status,200);assert.equal(encode(readState(f.db)),afterPayment);
+ assert.notEqual((await f.command(superuser,'commission.pay',{...commissionInput,amount:'999999',reference:'TOO-MUCH'})).status,200);
+ const paidReport=await request(f.app,'/api/report?kind=commission&month=2026-12',{headers:superuser});const doniRow=paidReport.body.rows.find(r=>r.salesperson==='Doni');assert.equal(doniRow.paid,'1000');assert.equal(doniRow.remaining,String(BigInt(doniRow.commission)-1000n));
+ const checks=readState(f.db).state.checks.filter(c=>c.purpose==='sales-commission');assert.equal(checks.length,1);const journal=JSON.parse(f.db.prepare('SELECT body FROM journals WHERE source=?').get(checks[0].id).body);assert(journal.some(l=>l.account==='bank:'+accountId&&l.credit==='1000'));assert(journal.some(l=>l.account.startsWith('expense:')&&l.debit==='1000'));verifyAudit(f.db);
+ const profitAfter=financialReport(readState(f.db).state,'2026-12-01','2026-12-31');assert.equal(profitAfter.netProfit,profitBefore.netProfit-1000n);assert.equal(profitAfter.bank,profitBefore.bank-1000n);assert.equal(profitAfter.difference,0n);
+ await run(superuser,'commission.pay',{...commissionInput,amount:doniRow.remaining,reference:'COMM-PAY-2'});assert.notEqual((await f.command(superuser,'commission.pay',{...commissionInput,amount:'1',reference:'COMM-PAY-3'})).status,200);
  assert.equal((await request(f.app,'/api/report?kind=commission&month=2026-13',{headers:superuser})).status,400);
 });
