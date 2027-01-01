@@ -233,3 +233,6 @@ Tombol Otorisasi dan Save pada draft invoice Admin 2 menjalankan otorisasi/pener
 
 ### Setelah Otorisasi dan Save Invoice
 Setelah penerbitan berhasil, langsung buka detail invoice tersimpan dengan tombol Cetak / PDF dan Bayar. Bayar mengisi tanggal, nominal, bank penerima dan referensi. Kekurangan wajib pilih Write off (biaya Write Off, mengurangi laba) atau Hutang (sisa tetap piutang customer, invoice belum lunas). Pembayaran penuh berstatus LUNAS; setelah simpan pembayaran detail invoice terbuka kembali dengan saldo/status terbaru. Write-off tetap berpenanda tersendiri untuk audit.
+
+### Setelah otorisasi dan simpan Bills
+Langsung buka detail bills tersimpan dengan Cetak / PDF dan Bayar. Pembayaran memakai tanggal, nominal, bank dan referensi; kekurangan wajib pilih Write off (Write Off Supplier positif/penambah laba) atau Hutang (sisa AP tetap, bills belum lunas). Pembayaran penuh berstatus LUNAS. Setelah simpan pembayaran tampilkan ulang detail dan saldo terbaru. Respons supplier tanpa barang tetap mencatat loss sales tanpa membuat bills kosong.
