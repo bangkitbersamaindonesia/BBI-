@@ -16,7 +16,7 @@ export function parseSkuCsv(text){
  text=text.replace(/^\uFEFF/,'');let quoted=false,first='';for(const c of text){if(c==='"')quoted=!quoted;if((c==='\n'||c==='\r')&&!quoted)break;first+=c;}
  const count=d=>{let q=false,n=0;for(const c of first){if(c==='"')q=!q;else if(c===d&&!q)n++;}return n;},separator=count(';')>count(',')?';':',';
  const rows=[];let row=[],value='',inQuote=false,closed=false;
- const cell=()=>{row.push(value);value='';closed=false;if(row.length>40)throw Error('Maksimal 30 kolom CSV.');};
+ const cell=()=>{row.push(value);value='';closed=false;if(row.length>40)throw Error('Maksimal 40 kolom CSV.');};
  const finish=()=>{cell();if(row.some(v=>v.trim()))rows.push(row);row=[];if(rows.length>SKU_ROW_LIMIT+1)throw Error('Maksimal 5000 baris SKU per import.');};
  for(let i=0;i<text.length;i++){const c=text[i];if(inQuote){if(c==='"'){if(text[i+1]==='"'){value+='"';i++;}else{inQuote=false;closed=true;}}else value+=c;}
  else if(c===separator)cell();else if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;finish();}
@@ -42,7 +42,7 @@ export async function readSkuFile(input){
  if(typeof input.fileName!=='string'||!/^.{1,150}\.(csv|xlsx)$/i.test(input.fileName)||typeof input.base64!=='string'||input.base64.length>Math.ceil(SKU_FILE_LIMIT/3)*4||!/^[A-Za-z0-9+/]*={0,2}$/.test(input.base64))throw Error('Gunakan CSV UTF-8 atau Excel .xlsx maksimal 2 MB.');
  const bytes=Buffer.from(input.base64,'base64');if(!bytes.length||bytes.length>SKU_FILE_LIMIT)throw Error('File kosong atau melebihi 2 MB.');
  if(/\.csv$/i.test(input.fileName)){let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{throw Error('CSV harus UTF-8. Simpan dari Excel sebagai CSV UTF-8.');}const rows=parseSkuCsv(text);return {rows:normalizeLegacyRows(rows,input),sheet:'CSV'};}
- checkSkuWorkbook(bytes);const book=new ExcelJS.Workbook();await book.xlsx.load(bytes);const sheet=book.getWorksheet('SKU')??book.worksheets[0];if(!sheet||sheet.columnCount>40||sheet.rowCount>SKU_ROW_LIMIT+1)throw Error('Excel harus berisi header dan maksimal 5000 baris SKU, 30 kolom.');
+ checkSkuWorkbook(bytes);const book=new ExcelJS.Workbook();await book.xlsx.load(bytes);const sheet=book.getWorksheet('SKU')??book.worksheets[0];if(!sheet||sheet.columnCount>40||sheet.rowCount>SKU_ROW_LIMIT+1)throw Error('Excel harus berisi header dan maksimal 5000 baris SKU, 40 kolom.');
  if(!sheet.getRow(1).actualCellCount)throw Error('Header Excel harus berada pada baris pertama.');const rows=[];sheet.eachRow({includeEmpty:false},row=>{const cells=[];for(let i=1;i<=sheet.columnCount;i++){const value=row.getCell(i).value;if(value&&typeof value==='object'){if('formula'in value||'sharedFormula'in value||'hyperlink'in value)throw Error('Rumus dan hyperlink tidak diperbolehkan pada baris '+row.number+'.');if(value.richText)cells.push(value.richText.map(t=>t.text).join(''));else throw Error('Tipe sel tidak didukung pada baris '+row.number+'.');}else cells.push(value??'');}if(cells.some(v=>String(v).trim()))rows.push(cells);});return {rows:normalizeLegacyRows(rows,input),sheet:sheet.name};
 }
 export function planSkuImport(state,rows,user){
@@ -81,7 +81,10 @@ export function normalizeLegacyRows(rows,input={}) {
   const r=rows[i];if(r[2]!=='Inventory Part'){skipped.push(r[3]);continue;}
   try {
    let v=r;
-   if(r.length!==19){
+   if(r.length===rows[0].length){
+    const sourceHeaders=['','Active Status','Type','Item','Description','Sales Tax Code','Account','COGS Account','Asset Account','Accumulated Depreciation','Purchase Description','Quantity On Hand','U/M','Cost','Preferred Vendor','Tax Agency','Price','Reorder Pt (Min)','MPN'];
+    v=sourceHeaders.map(h=>{const index=rows[0].indexOf(h);return index<0?'':r[index];});
+   }else if(rows[0].length===19){
     // Every monetary field in this source is an unquoted decimal with exactly two decimals.
     const acc=decimal(r[9],r[10]);
     let unitIndex=r.findIndex((x,j)=>j>=12&&/^[^()]+ \([^()]+\)$/.test(x));if(unitIndex<0&&r[13]==='')unitIndex=13;
@@ -93,15 +96,17 @@ export function normalizeLegacyRows(rows,input={}) {
     const price=priceParts.length===1?(priceParts[0]||'0'):decimal(priceParts[0],priceParts[1]);
     v=[...r.slice(0,9),acc,r[11],r.slice(12,unitIndex).join('.'),r[unitIndex],cost,vendor,agency,price,...tail.slice(-2)];
    }
+   else throw Error('Jumlah kolom data tidak sesuai header CSV.');
    const unit={'dozen (dz)':'lusin','each (ea)':'pcs','':'pcs',pcs:'pcs',lusin:'lusin',kodi:'kodi',gros:'gros'}[v[12]];
    const pack=/^Pak \(/.test(v[12]);const packSize=Number(v[12]==='Pak (0.5)'?input.legacyHalfPackPcs:input.legacyPackPcs);if(!unit&&!pack)throw Error('Satuan tidak dikenal: '+v[12]);const resolvedUnit=unit??'pcs';
+   if(v[13]==='')v[13]='0';
    if(!/^\d+(?:\.\d{1,6})?$/.test(v[13]))throw Error('Harga beli tidak valid.');
    const [whole,fraction='']=v[13].split('.'), cents=BigInt(whole)*1000000n+BigInt(fraction.padEnd(6,'0'));
    const divisor=1000000n*BigInt(input.legacyPriceBasis==='per-unit'?(unit?{pcs:1,lusin:12,kodi:20,gros:144}[unit]:(Number.isSafeInteger(packSize)&&packSize>0?packSize:1)):1), purchase=(cents+divisor/2n)/divisor;
    if(purchase>BigInt(Number.MAX_SAFE_INTEGER))throw Error('Harga melebihi batas aman.');
-   output.push([v[3],v[4]||v[3],'Belum diisi','Belum diisi',String(purchase),(!unit&&!(Number.isSafeInteger(packSize)&&packSize>0)?'Pak (isi belum ditentukan)':resolvedUnit),v[1],v[2],v[5],v[6],v[7],v[8],v[9]||'0',v[10],v[14],v[15],v[17]||'0',v[18]]);
+   output.push([v[3],v[4]||v[3],'Belum diisi','Belum diisi',String(purchase),(!unit&&!(Number.isSafeInteger(packSize)&&packSize>0)?'Pak (isi belum ditentukan)':resolvedUnit),v[1],v[2],v[6],v[7],v[8],v[10],v[14],v[17]||'0',v[18]]);
   }catch(e){throw Error('Baris '+(i+1)+' ('+r[3]+'): '+e.message);}
  }
- output.legacyWarnings=['Format QuickBooks: '+skipped.length+' item non-persediaan dilewati: '+skipped.join(', '),'Size dan warna yang tidak tersedia diberi penanda Belum diisi. Periksa dan lengkapi setelah import.','Harga beli '+(input.legacyPriceBasis==='per-unit'?'dibagi satuan U/M dan dibulatkan ke rupiah per pcs':'dianggap per pcs')+'. Harga jual mengikuti rumus R ERP; harga Price sumber tidak mengganti rumus.','Satuan kosong pada file sumber dianggap pcs; periksa sebelum menyimpan. Quantity On Hand tidak diimport; referensi akun dan pajak disimpan sebagai metadata tanpa jurnal atau perubahan kebijakan pajak.'];
+ output.legacyWarnings=['Format QuickBooks: '+skipped.length+' item non-persediaan dilewati: '+skipped.join(', '),'Size dan warna yang tidak tersedia diberi penanda Belum diisi. Periksa dan lengkapi setelah import.','Harga beli '+(input.legacyPriceBasis==='per-unit'?'dibagi satuan U/M dan dibulatkan ke rupiah per pcs':'dianggap per pcs')+'. Harga jual mengikuti rumus R ERP; harga Price sumber tidak mengganti rumus.','Satuan kosong pada file sumber dianggap pcs; periksa sebelum menyimpan. Quantity On Hand tidak diimport; referensi akun disimpan sebagai metadata tanpa jurnal atau perubahan kebijakan pajak.'];
  return output;
 }

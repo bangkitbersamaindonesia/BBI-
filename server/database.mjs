@@ -69,6 +69,13 @@ export function openDatabase(file){
   if(after!==old){db.prepare('UPDATE state SET body=?,revision=revision+1 WHERE id=1').run(after);appendAudit(db,'system','migration.delivery-confirmations',before.revision+1,old,after);}
   db.prepare('INSERT INTO schema_migrations VALUES(9,?)').run(new Date().toISOString());
  }
+ if(!db.prepare('SELECT version FROM schema_migrations WHERE version=10').get()){
+  const before=readState(db),old=encode(before.state);
+  for(const product of before.state.products)for(const key of ['salesTaxCode','accumulatedDepreciation','taxAgency'])delete product[key];
+  const after=encode(before.state);
+  if(after!==old){db.prepare('UPDATE state SET body=?,revision=revision+1 WHERE id=1').run(after);appendAudit(db,'system','migration.remove-sku-tax-metadata',before.revision+1,old,after);}
+  db.prepare('INSERT INTO schema_migrations VALUES(10,?)').run(new Date().toISOString());
+ }
  db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');db.close();throw e;}
  return db;
 }

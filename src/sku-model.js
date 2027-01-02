@@ -1,4 +1,4 @@
-export const SKU_METADATA = Object.freeze(['activeStatus','itemType','salesTaxCode','incomeAccount','cogsAccount','assetAccount','accumulatedDepreciation','purchaseDescription','preferredVendor','taxAgency','reorderPoint','mpn']);
+export const SKU_METADATA = Object.freeze(['activeStatus','itemType','incomeAccount','cogsAccount','assetAccount','purchaseDescription','preferredVendor','reorderPoint','mpn']);
 export const UNITS = Object.freeze({ pcs: 1, lusin: 12, kodi: 20, gros: 144 });
 export const WAREHOUSES = Object.freeze([
   { id: 'lebak', name: 'Gudang Lebak' },
@@ -30,7 +30,7 @@ export function validateSku(input, products = []) {
     if (value[key].length > 500 || /[\u0000-\u001f]/.test(value[key])) errors[key] = 'Metadata SKU tidak valid.';
   }
   if (value.activeStatus && !['Active','Not-active'].includes(value.activeStatus)) errors.activeStatus='Pilih Active atau Not-active.';
-  for (const key of ['accumulatedDepreciation','reorderPoint']) if (value[key] && !/^\d+(?:\.\d{1,6})?$/.test(value[key])) errors[key]='Isi angka non-negatif dengan titik desimal.';
+  for (const key of ['reorderPoint']) if (value[key] && !/^\d+(?:\.\d{1,6})?$/.test(value[key])) errors[key]='Isi angka non-negatif dengan titik desimal.';
   value.unit = input.unit;
   if (!WAREHOUSES.some(w => w.id === input.warehouseId)) errors.warehouseId = 'Pilih gudang.';
   try { value.quantityPcs = toPcs(input.qty, input.unit); } catch (e) { errors.qty = e.message; }
