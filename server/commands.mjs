@@ -1,3 +1,4 @@
+import {importSkuRows} from './sku-transfer.mjs';
 import {appendCatalogueToSalesOrder} from './sales-order-append.mjs';
 import {confirmShipping,shippingWorkspace} from './shipping-confirmations.mjs';
 import {orderTracking} from './order-tracking.mjs';
@@ -22,7 +23,7 @@ import {payPpn,ppnPaymentPosition} from './ppn-payments.mjs';
 import {assertCustomerCreditClear} from './customer-credit.mjs';
 export const permissions={
  'customer.save':['sales','admin1','admin2','admin3','superadmin'],
- 'product.edit':['admin1','admin2','admin3','superadmin'],
+ 'product.import':['admin1','admin2','admin3','superadmin'],'product.edit':['admin1','admin2','admin3','superadmin'],
  'product.save':['admin1','admin2','admin3','superadmin'],'product.delete':['admin1','admin2','admin3','superadmin'],
  'vendor.save':['admin1','admin2','superadmin'],
  'so.append':['sales','superadmin'],'so.create':['sales','superadmin'],'so.edit':['sales','superadmin'],'so.delete':['sales','superadmin'],
@@ -32,7 +33,7 @@ export const permissions={
  'shipping.confirm':['admin3','superadmin'],'commission.pay':['superadmin'],'ppn.pay':['admin2','superadmin'],'payment.record':['admin2','superadmin'],'check.create':['admin3','superadmin']
 };
 function permit(user,action){if(!permissions[action]?.includes(user.role))throw failure('Anda tidak memiliki akses untuk tindakan ini.',403);}
-export function applyCommand(state,user,action,input){
+export function applyCommand(state,user,action,input,context={}){
  permit(user,action);if(!input||typeof input!=='object'||Array.isArray(input))throw failure('Isian tidak valid.');
  if(input.documentPhotos!==undefined||input.photos!==undefined)throw failure('Gunakan unggah foto privat.');
  const actor={...user,active:true};state.users=state.users.filter(u=>u.id!==actor.id).concat(actor);
@@ -59,6 +60,7 @@ export function applyCommand(state,user,action,input){
   result=editProduct(state,input.originalSku,{...input,sellingPrice:Number(input.purchasePrice)===product.purchasePrice?product.sellingPrice:priceForLevel(Number(input.purchasePrice),'R')},actor);
   break;
  }
+ case 'product.import':result=importSkuRows(state,input,context.skuImport,user);break;
  case 'product.delete':deleteProduct(state,input.sku,actor);break;
  case 'so.create':case 'so.edit':{
   const customer=state.customers.find(c=>c.name===input.customer&&c.active!==false);if(!customer)throw failure('Pilih customer aktif.');

@@ -1,0 +1,71 @@
+import ExcelJS from 'exceljs';
+import {inflateRawSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
+import {validateSku,totalPcs} from '../src/sku-model.js';
+import {editProduct} from '../src/product-management.js';
+import {priceForLevel} from '../src/price-level.js';
+import {failure} from './security.mjs';
+export const SKU_FILE_LIMIT=262144,SKU_ROW_LIMIT=500;
+const admin=user=>['admin1','admin2','admin3','superadmin'].includes(user.role);
+const fields=['sku','name','size','color','purchasePrice','sellingPrice','unit','notes'];
+const aliases={kode_sku:'sku',sku:'sku',kode:'sku',nama_barang:'name',nama:'name',name:'name',size:'size',ukuran:'size',warna:'color',color:'color',harga_beli:'purchasePrice',harga_beli_rp:'purchasePrice',harga_beli_rp_pcs:'purchasePrice',purchaseprice:'purchasePrice',harga_jual:'sellingPrice',harga_jual_rp:'sellingPrice',harga_jual_rp_pcs:'sellingPrice',harga_jual_otomatis:'sellingPrice',sellingprice:'sellingPrice',satuan:'unit',satuan_qty:'unit',unit:'unit',keterangan:'notes',notes:'notes',stok_pcs:'stock',stok:'stock',qty_pcs:'stock',total_pcs:'stock',qty:'stock',quantitypcs:'stock'};
+const key=s=>String(s??'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[\s/()-]+/g,'_');
+const hash=rows=>createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+export function parseSkuCsv(text){
+ text=text.replace(/^\uFEFF/,'');let quoted=false,first='';for(const c of text){if(c==='"')quoted=!quoted;if((c==='\n'||c==='\r')&&!quoted)break;first+=c;}
+ const count=d=>{let q=false,n=0;for(const c of first){if(c==='"')q=!q;else if(c===d&&!q)n++;}return n;},separator=count(';')>count(',')?';':',';
+ const rows=[];let row=[],value='',inQuote=false,closed=false;
+ const cell=()=>{row.push(value);value='';closed=false;if(row.length>30)throw Error('Maksimal 30 kolom CSV.');};
+ const finish=()=>{cell();if(row.some(v=>v.trim()))rows.push(row);row=[];if(rows.length>SKU_ROW_LIMIT+1)throw Error('Maksimal 500 baris SKU per import.');};
+ for(let i=0;i<text.length;i++){const c=text[i];if(inQuote){if(c==='"'){if(text[i+1]==='"'){value+='"';i++;}else{inQuote=false;closed=true;}}else value+=c;}
+ else if(c===separator)cell();else if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;finish();}
+ else if(c==='"'){if(value||closed)throw Error('Tanda kutip CSV tidak valid.');inQuote=true;}else if(closed){if(!/\s/.test(c))throw Error('CSV tidak valid setelah tanda kutip.');}else value+=c;
+ if(value.length>4000)throw Error('Isi sel CSV terlalu panjang.');}
+ if(inQuote)throw Error('Tanda kutip CSV belum ditutup.');if(value||row.length||closed)finish();return rows;
+}
+// Inspect and bounded-inflate ZIP parts before ExcelJS reads XML, including declared-size lies.
+export function checkSkuWorkbook(bytes){
+ let end=-1;for(let n=bytes.length-22;n>=Math.max(0,bytes.length-65557);n--)if(bytes.readUInt32LE(n)===0x06054b50){end=n;break;}
+ if(end<0)throw Error('File XLSX tidak valid.');const count=bytes.readUInt16LE(end+10),offset=bytes.readUInt32LE(end+16),size=bytes.readUInt32LE(end+12);
+ if(count>1000||offset+size>end||count===65535)throw Error('Arsip Excel terlalu besar atau tidak didukung.');let pos=offset,total=0;const names=new Set();
+ for(let n=0;n<count;n++){
+ if(pos+46>bytes.length||bytes.readUInt32LE(pos)!==0x02014b50)throw Error('Struktur arsip Excel tidak valid.');const flags=bytes.readUInt16LE(pos+8),method=bytes.readUInt16LE(pos+10),compressed=bytes.readUInt32LE(pos+20),expanded=bytes.readUInt32LE(pos+24),nameLength=bytes.readUInt16LE(pos+28),extra=bytes.readUInt16LE(pos+30),comment=bytes.readUInt16LE(pos+32),local=bytes.readUInt32LE(pos+42);const name=bytes.subarray(pos+46,pos+46+nameLength).toString('utf8');
+ if(flags&1||![0,8].includes(method)||expanded>6000000||local+30>bytes.length||names.has(name)||name.startsWith('/')||name.includes('..')||name.includes('\\'))throw Error('Bagian arsip Excel tidak didukung.');names.add(name);
+ if(bytes.readUInt32LE(local)!==0x04034b50)throw Error('Arsip Excel rusak.');const start=local+30+bytes.readUInt16LE(local+26)+bytes.readUInt16LE(local+28);if(start+compressed>offset)throw Error('Bagian Excel tidak valid.');
+ const content=method===8?inflateRawSync(bytes.subarray(start,start+compressed),{maxOutputLength:6000001}):bytes.subarray(start,start+compressed);total+=content.length;if(content.length!==expanded||total>6000000)throw Error('Isi Excel setelah dibuka terlalu besar (maksimal 6 MB).');
+ if(name.endsWith('.xml')){const xml=content.toString('utf8');if(/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('XML Excel tidak didukung.');if(/^xl\/worksheets\//.test(name)&&((xml.match(/<row\b/g)??[]).length>SKU_ROW_LIMIT+1||(xml.match(/<c\b/g)??[]).length>15000))throw Error('Maksimal 500 baris SKU per import.');}
+ pos+=46+nameLength+extra+comment;if(pos>offset+size)throw Error('Arsip Excel rusak.');
+ }
+}
+export async function readSkuFile(input){
+ if(typeof input.fileName!=='string'||!/^.{1,150}\.(csv|xlsx)$/i.test(input.fileName)||typeof input.base64!=='string'||input.base64.length>Math.ceil(SKU_FILE_LIMIT/3)*4||!/^[A-Za-z0-9+/]*={0,2}$/.test(input.base64))throw Error('Gunakan CSV UTF-8 atau Excel .xlsx maksimal 256 KB.');
+ const bytes=Buffer.from(input.base64,'base64');if(!bytes.length||bytes.length>SKU_FILE_LIMIT)throw Error('File kosong atau melebihi 256 KB.');
+ if(/\.csv$/i.test(input.fileName)){let text;try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{throw Error('CSV harus UTF-8. Simpan dari Excel sebagai CSV UTF-8.');}return {rows:parseSkuCsv(text),sheet:'CSV'};}
+ checkSkuWorkbook(bytes);const book=new ExcelJS.Workbook();await book.xlsx.load(bytes);const sheet=book.getWorksheet('SKU')??book.worksheets[0];if(!sheet||sheet.columnCount>30||sheet.rowCount>SKU_ROW_LIMIT+1)throw Error('Excel harus berisi header dan maksimal 500 baris SKU, 30 kolom.');
+ if(!sheet.getRow(1).actualCellCount)throw Error('Header Excel harus berada pada baris pertama.');const rows=[];sheet.eachRow({includeEmpty:false},row=>{const cells=[];for(let i=1;i<=sheet.columnCount;i++){const value=row.getCell(i).value;if(value&&typeof value==='object'){if('formula'in value||'sharedFormula'in value||'hyperlink'in value)throw Error('Rumus dan hyperlink tidak diperbolehkan pada baris '+row.number+'.');if(value.richText)cells.push(value.richText.map(t=>t.text).join(''));else throw Error('Tipe sel tidak didukung pada baris '+row.number+'.');}else cells.push(value??'');}if(cells.some(v=>String(v).trim()))rows.push(cells);});return {rows,sheet:sheet.name};
+}
+export function planSkuImport(state,rows,user){
+ if(!admin(user))throw failure('Import SKU hanya untuk admin.',403);if(rows.length<2||rows.length>SKU_ROW_LIMIT+1)throw Error('Isi header dan 1–500 baris SKU.');
+ const headers=rows[0].map(c=>aliases[key(c)]);if(headers.some((h,i)=>!h&&String(rows[0][i]).trim()))throw Error('Kolom tidak dikenal. Gunakan template import SKU.');if(!headers.includes('sku'))throw Error('Kolom kode_sku wajib ada.');const known=headers.filter(Boolean);if(new Set(known).size!==known.length)throw Error('Kolom header tidak boleh duplikat.');
+ const copy=structuredClone(state),actor={...user,active:true};copy.users=(copy.users??[]).filter(u=>u.id!==actor.id).concat(actor);const seen=new Set(),results=[],errors=[],warnings=[];
+ if(headers.includes('stock'))warnings.push('Kolom stok/qty hanya informasi dan tidak mengubah persediaan.');if(headers.includes('sellingPrice'))warnings.push('Harga jual mengikuti aturan ERP: harga lama dipertahankan jika harga beli tetap; perubahan harga beli memakai rumus R otomatis.');
+ for(let i=1;i<rows.length;i++){const raw=rows[i],record={};let sku='';try{
+ if(raw.length>headers.length&&raw.slice(headers.length).some(v=>String(v).trim()))throw Error('Jumlah kolom data melebihi header.');for(let j=0;j<headers.length;j++){if(!headers[j]&&String(raw[j]??'').trim())throw Error('Sel tanpa header harus kosong.');if(headers[j])record[headers[j]]=raw[j]??'';}
+ if(Object.values(record).some(value=>/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(String(value))))throw Error('Sel mengandung karakter kontrol yang tidak didukung.');sku=String(record.sku??'').trim().toUpperCase();if(seen.has(sku))throw Error('Kode SKU duplikat dalam file.');seen.add(sku);const existing=copy.products.find(p=>p.sku===sku),input={...existing,sku};for(const field of ['name','size','color','purchasePrice','unit','notes'])if(Object.hasOwn(record,field))input[field]=String(record[field]).trim();
+ input.notes??='';input.unit=String(input.unit??'pcs').toLowerCase();if(!/^\d+$/.test(String(input.purchasePrice??''))||!Number.isSafeInteger(Number(input.purchasePrice)))throw Error('Harga beli wajib rupiah bulat tanpa Rp, titik atau koma.');input.purchasePrice=Number(input.purchasePrice);input.sellingPrice=existing&&existing.purchasePrice===input.purchasePrice?existing.sellingPrice:priceForLevel(input.purchasePrice,'R');
+ let product;if(existing){const preserved=structuredClone(existing),before=fields.map(k=>k==='notes'?existing[k]??'':existing[k]);product=editProduct(copy,sku,input,actor);const action=JSON.stringify(before)===JSON.stringify(fields.map(k=>product[k]))?'unchanged':'update';if(action==='unchanged')copy.products[copy.products.indexOf(existing)]=preserved;results.push({row:i+1,action,product:Object.fromEntries(fields.map(k=>[k,product[k]]))});}
+ else{const {value,errors:validation}=validateSku({...input,qty:'0',warehouseId:'lebak'},copy.products);if(Object.keys(validation).length)throw Error(Object.values(validation)[0]);const {quantityPcs,warehouseId,...p}=value;product=p;copy.products.push(product);results.push({row:i+1,action:'create',product});}
+ }catch(error){errors.push({row:i+1,sku,message:error.message});}}
+ const summary={created:results.filter(r=>r.action==='create').length,updated:results.filter(r=>r.action==='update').length,unchanged:results.filter(r=>r.action==='unchanged').length};
+ return {rows:results,errors,warnings,summary,previewHash:hash(results),products:copy.products};
+}
+export async function previewSkuImport(state,input,user){if(!admin(user))throw failure('Import SKU hanya untuk admin.',403);const file=await readSkuFile(input);return {...planSkuImport(state,file.rows,user),sheet:file.sheet};}
+export function importSkuRows(state,input,file,user){if(!file?.rows)throw Error('Buka pratinjau file sebelum import.');const plan=planSkuImport(state,file.rows,user);if(plan.errors.length)throw Error('Perbaiki semua kesalahan file sebelum import.');if(input.previewHash!==plan.previewHash)throw failure('Pratinjau berubah. Buka ulang pratinjau sebelum menyimpan.',409);const created=new Set(plan.rows.filter(r=>r.action==='create').map(r=>r.product.sku)),at=new Date().toISOString();for(const p of plan.products)if(created.has(p.sku))p.createdAt=at;state.products=plan.products;return plan.summary;}
+const csvCell=value=>{let text=String(value??'');if(/^[\s]*[=+\-@\t\r]/.test(text))text="'"+text;return /[",\r\n]/.test(text)?'"'+text.replaceAll('"','""')+'"':text;};
+export async function exportSkuFile(state,user,format,template=false){
+ if(!['csv','xlsx'].includes(format))throw Error('Pilih format CSV atau Excel (.xlsx).');if(template&&!admin(user))throw failure('Template import hanya untuk admin.',403);
+ const isAdmin=admin(user),headers=['kode_sku','nama_barang','size','warna',...(isAdmin?['harga_beli_rp_pcs']:[]),'harga_jual_rp_pcs','satuan','keterangan',...(isAdmin?['stok_pcs']:[])];
+ const values=template?[]:state.products.map(p=>[p.sku,p.name,p.size,p.color,...(isAdmin?[p.purchasePrice]:[]),p.sellingPrice,p.unit,p.notes??'',...(isAdmin?[totalPcs(p,state.balances)]:[])]);
+ if(format==='csv')return {bytes:Buffer.from('\uFEFF'+[headers,...values].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n'),type:'text/csv; charset=utf-8'};
+ const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('SKU');sheet.addRow(headers);for(const valuesRow of values)sheet.addRow(valuesRow);sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];sheet.columns=headers.map(h=>({width:['nama_barang','keterangan'].includes(h)?40:20}));sheet.autoFilter={from:{row:1,column:1},to:{row:1,column:headers.length}};return {bytes:Buffer.from(await book.xlsx.writeBuffer()),type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
+}
