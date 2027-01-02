@@ -1,4 +1,4 @@
-import {validateSku, totalPcs} from './sku-model.js';
+import {validateSku, totalPcs, SKU_METADATA} from './sku-model.js';
 
 export function canManageProducts(store, user) {
   return Boolean(user?.active && ['admin1','admin2','admin3','superadmin'].includes(user.role) &&
@@ -17,7 +17,7 @@ export function editProduct(store, sku, input, user) {
   if (value.purchasePrice !== product.purchasePrice && totalPcs(product,store.balances)>0 && !store.costPools?.[sku]) {
     throw Error('Harga beli stok awal tidak dapat diubah selama stok masih tersedia.');
   }
-  for (const key of ['name','size','color','purchasePrice','sellingPrice','unit','notes']) product[key]=value[key];
+  for (const key of ['name','size','color','purchasePrice','sellingPrice','unit','notes',...SKU_METADATA]) { if(value[key]!==undefined) product[key]=value[key]; };
   return product;
 }
 export function deleteProduct(store, sku, user) {
