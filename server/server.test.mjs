@@ -451,3 +451,12 @@ test('sales dashboard tracks SO through PO save/authorization/print, receipt and
  const text=encode(row);for(const secret of ['Vendor Demo Sandang','85000','costTotal','grossProfit','purchasePrice'])assert(!text.includes(secret));assert.equal((await request(f.app,'/api/report?kind=financial',{headers:doni})).status,403);
  assert.equal((await request(f.app,'/api/state',{headers:a1})).body.state.orderTracking,undefined);verifyAudit(f.db);
 });
+test('Doni saves six successive sales orders with unique numbers and shortage POs beyond the second order',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const doni=await f.login('doni'),lutfi=await f.login('lutfi');const ledgerBefore=f.db.prepare('SELECT * FROM journals ORDER BY source').all();
+ for(let n=1;n<=6;n++){
+ const name='Toko Uji Batch '+n;const customer=await f.command(doni,'customer.save',{name,terms:'Net 30',shippingAddress:'Alamat Uji '+n,geography:'Jawa'});assert.equal(customer.status,200,encode(customer.body));
+ const saved=await f.command(doni,'so.create',{customer:name,paymentTerms:'Net 30',letterhead:'B',deliveryDate:'2027-01-15',lines:[{sku:'OXF-BLK-XL',qty:100,unit:'pcs'}]});assert.equal(saved.status,200,encode(saved.body));assert(saved.body.orderId);
+ }
+ const s=readState(f.db).state;assert.equal(s.orders.length,6);assert.equal(new Set(s.orders.map(o=>o.id)).size,6);assert.equal(new Set(s.orders.map(o=>o.customer)).size,6);assert.equal(s.purchaseOrders.length,5);assert.equal(s.reservations.reduce((n,r)=>n+r.quantityPcs,0),144);assert.equal(s.balances.find(b=>b.sku==='OXF-BLK-XL'&&b.warehouseId==='lebak').quantityPcs,144);assert.deepEqual(f.db.prepare('SELECT * FROM journals ORDER BY source').all(),ledgerBefore);
+ assert.equal((await request(f.app,'/api/state',{headers:doni})).body.state.orders.length,6);assert.equal((await request(f.app,'/api/state',{headers:lutfi})).body.state.orders.length,0);verifyAudit(f.db);
+});
