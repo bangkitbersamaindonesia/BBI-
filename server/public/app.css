@@ -74,3 +74,8 @@ body.nonexistent>header,.nota-preview nav,.nota-preview #notice,.nota-preview #w
 #catalog > .catalog-viewport:focus-visible{outline:2px solid #2866d9;outline-offset:3px}
 #catalog .catalog-viewport thead th{position:sticky;top:0;z-index:1;background:#f4f7fc;box-shadow:0 1px 0 #cad4e3}
 @media print{#catalog > .catalog-viewport{max-height:none!important;overflow:visible}#catalog .catalog-viewport thead th{position:static}}
+
+#catalog > .catalog-search{margin:14px 0}
+#catalog > .catalog-search label{margin-bottom:6px}
+#catalog > .catalog-search p{margin:6px 0;min-height:20px}
+#catalog .catalog-viewport tr[hidden]{display:none}
