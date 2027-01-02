@@ -1,3 +1,4 @@
+import {mountCustomerTransfer} from './customer-transfer-ui.js';
 import {mountSkuTransfer} from './sku-transfer-ui.js';
 import {billPreviewAmounts} from './bill-preview.js';
 import {purchaseTax} from './purchase-tax.js';
@@ -115,7 +116,7 @@ function render(){
   if(me.user.role==='sales'){const update=button('Update SKU Local',async()=>{update.disabled=true;try{await updateOfflineCatalog((n,total)=>update.textContent='Update SKU Local '+n+'/'+total);notice('Katalog SKU dan foto tersimpan di gadget. Siap dibuka offline.');}catch(error){notice(error.message+' Katalog sebelumnya tetap tersedia.');}finally{update.textContent='Update SKU Local';update.disabled=false;}},actions);const offline=document.createElement('a');offline.href='/offline-catalog.html';offline.textContent='Buka katalog offline';offline.className='offline-link';actions.append(offline);}
   if(allowed('product.save'))button('Tambah SKU',()=>productForm(),actions);if(allowed('product.edit'))button('Edit SKU',chooseSkuToEdit,actions);catalog();return;
  }
- if(page==='Customer Center'){button('Tambah customer',()=>customerForm(),actions);customerCenter();return;}
+ if(page==='Customer Center'){if(me.user.role==='superadmin')mountCustomerTransfer(actions,{request:api,command,resetPending:()=>{pending=null;},onImported:async()=>{await refresh();render();},notice});button('Tambah customer',()=>customerForm(),actions);customerCenter();return;}
  if(page==='Vendor Center'){if(allowed('vendor.save'))button('Tambah vendor',()=>vendorForm(),actions);work().insertAdjacentHTML('beforeend',table(['Vendor','Term','Alamat','Tindakan'],(state().vendors??[]).map((v,i)=>[esc(v.name),esc(v.terms),esc(v.address),'<button data-vendor="'+i+'">Edit</button>'])));work().querySelectorAll('[data-vendor]').forEach(b=>b.onclick=()=>vendorForm(state().vendors[Number(b.dataset.vendor)]));return;}
  if(page==='Sales Order'){if(me.user.role==='sales'){const offline=document.createElement('a');offline.href='/offline-order.html';offline.className='offline-link';offline.textContent='Draft SO Offline / Status Sinkronisasi';actions.append(offline);}
   if(allowed('so.create'))button('New Sales Order',()=>soForm(),actions);

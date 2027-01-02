@@ -1,3 +1,5 @@
+import {saveCustomerInput} from './customer-input.mjs';
+import {importCustomerRows} from './customer-transfer.mjs';
 import {importSkuRows} from './sku-transfer.mjs';
 import {appendCatalogueToSalesOrder} from './sales-order-append.mjs';
 import {confirmShipping,shippingWorkspace} from './shipping-confirmations.mjs';
@@ -11,7 +13,6 @@ import {issueCustomerInvoice} from '../src/customer-invoice-model.js';
 import {requestReturn,decideReturn} from '../src/returns-model.js';
 import {documentBalance,recordPayment} from '../src/payments-model.js';
 import {createCheck} from '../src/checks-model.js';
-import {saveCustomer} from '../src/customer-center-model.js';
 import {saveVendor} from '../src/vendor-center-model.js';
 import {priceForLevel} from '../src/price-level.js';
 import {validateSku,UNITS} from '../src/sku-model.js';
@@ -22,6 +23,7 @@ import {failure} from './security.mjs';
 import {payPpn,ppnPaymentPosition} from './ppn-payments.mjs';
 import {assertCustomerCreditClear} from './customer-credit.mjs';
 export const permissions={
+ 'customer.import':['superadmin'],
  'customer.save':['sales','admin1','admin2','admin3','superadmin'],
  'product.import':['admin1','admin2','admin3','superadmin'],'product.edit':['admin1','admin2','admin3','superadmin'],
  'product.save':['admin1','admin2','admin3','superadmin'],'product.delete':['admin1','admin2','admin3','superadmin'],
@@ -40,14 +42,8 @@ export function applyCommand(state,user,action,input,context={}){
  const ownDocument=(type,id)=>{if(user.role!=='sales')return;const doc=(type==='customer'?state.invoices:state.bills).find(d=>d.id===id);if(type!=='customer'||!state.orders.some(o=>o.id===doc?.orderId&&o.salesperson===user.name))throw failure('Dokumen bukan milik Sales ini.',403);};
  let result;
  switch(action){
- case 'customer.save': {
-  if(user.role==='sales'&&input.originalName&&state.orders.some(o=>o.customer===input.originalName)&&input.active===false)throw failure('Customer dengan transaksi tidak dapat dinonaktifkan oleh Sales.');
-  if(!state.users.some(u=>u.role==='sales'&&u.active&&u.name===(user.role==='sales'?user.name:input.salesperson)))throw failure('Pilih Sales aktif.');
-  if(!['Cash','Net 14','Net 30','Net 45','Net 60','Net 75'].includes(input.terms))throw failure('Pilih term of payment yang valid.');
-  const existing=state.customers.find(c=>c.name===input.originalName);
-  if(existing&&existing.salesperson!==(user.role==='sales'?user.name:input.salesperson)&&state.orders.some(o=>o.customer===existing.name))throw failure('Customer dengan transaksi tidak dapat dipindahkan Sales tanpa proses serah terima.');
-  result=saveCustomer(state,{...input,documentPhotos:undefined},input.originalName??null,actor);break;
- }
+ case 'customer.save':result=saveCustomerInput(state,user,input);break;
+ case 'customer.import':result=importCustomerRows(state,input,context.customerImport,user);break;
  case 'vendor.save':result=saveVendor(state,input,input.originalName??null);break;
  case 'product.save':{
   input={...input,sellingPrice:priceForLevel(Number(input.purchasePrice),'R')};
