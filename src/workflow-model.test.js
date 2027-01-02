@@ -37,3 +37,12 @@ test('SO edits recalculate shortages atomically, and deletion releases stock wit
  assert.throws(()=>deleteSalesWorkflow(s,next.order.id,'sales'));
  assert.throws(()=>editSalesWorkflow(s,next.order.id,input(10),'sales'));
 });
+
+test('sales may edit/delete even corrected saved draft PO until Admin 1 authorizes it',async()=>{
+ const {canChangeSalesOrder,editSalesWorkflow,deleteSalesWorkflow}=await import('./workflow-model.js');
+ const s=fresh(),created=submitSalesWorkflow(s,input(),'sales'),originalPoId=created.po.id;
+ editPurchaseOrder(s,originalPoId,{supplier:'Vendor',warehouseId:'lebak',lines:created.po.lines},'admin1');assert(created.po.savedAt);assert.equal(canChangeSalesOrder(s,created.order,'sales'),true);
+ const edited=editSalesWorkflow(s,created.order.id,input(160),'sales');assert.notEqual(edited.po.id,originalPoId);assert(s.deletedPurchaseOrderIds.includes(originalPoId));assert.equal(edited.order.id,created.order.id);assert.equal(edited.po.status,'Draft');
+ const disposable=structuredClone(s);deleteSalesWorkflow(disposable,edited.order.id,'sales');assert.equal(disposable.orders.length,0);assert.equal(disposable.reservations.length,0);
+ editPurchaseOrder(s,edited.po.id,{supplier:'Vendor',warehouseId:'lebak',lines:edited.po.lines},'admin1');readyPurchaseOrder(s,edited.po.id,'admin1');assert.equal(canChangeSalesOrder(s,edited.order,'sales'),false);const before=structuredClone(s);assert.throws(()=>editSalesWorkflow(s,edited.order.id,input(10),'sales'));assert.throws(()=>deleteSalesWorkflow(s,edited.order.id,'sales'));assert.deepEqual(s,before);
+});

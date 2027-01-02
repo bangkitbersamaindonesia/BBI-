@@ -2,7 +2,7 @@ import {confirmShipping,shippingWorkspace} from './shipping-confirmations.mjs';
 import {orderTracking} from './order-tracking.mjs';
 import {payCommission} from './commission-payments.mjs';
 import {requestCreditReturn,decideCreditReturn,creditApplied,creditNoteBalance,creditNoteRemaining} from '../src/credit-notes.js';
-import {submitSalesWorkflow,editSalesWorkflow,deleteSalesWorkflow,editPurchaseOrder,createStockPurchaseOrder} from '../src/workflow-model.js';
+import {canChangeSalesOrder,submitSalesWorkflow,editSalesWorkflow,deleteSalesWorkflow,editPurchaseOrder,createStockPurchaseOrder} from '../src/workflow-model.js';
 import {readyPurchaseOrder} from '../src/sales-model.js';
 import {finalizeBillDraft} from '../src/bill-draft-model.js';
 import {issueCustomerInvoice} from '../src/customer-invoice-model.js';
@@ -127,7 +127,7 @@ function invoiceSettlement(state,i){const b=documentBalance(state,'customer',i.i
 function billSettlement(state,bill){const b=documentBalance(state,'supplier',bill.id);const returnTotal=state.credits.filter(c=>c.type==='supplier'&&c.sourceId===bill.id).reduce((s,c)=>s+BigInt(c.total),0n);return {...bill,creditNoteApplied:creditApplied(state,'supplier',bill.id).toString(),returnTotal:returnTotal.toString(),netTotal:(BigInt(bill.total)-returnTotal).toString(),amountDueAfterReturns:b.due.toString(),remaining:b.remaining.toString(),status:b.status};}
 function safeInvoice(i){return {returnTotal:i.returnTotal,netTotal:i.netTotal,amountDueAfterReturns:i.amountDueAfterReturns,remaining:i.remaining,id:i.id,orderId:i.orderId,customer:i.customer,date:i.date,dueDate:i.dueDate,total:i.total,amountDue:i.amountDue,ppn:i.ppn,letterhead:i.letterhead,paymentAccountChoice:i.paymentAccountChoice,paymentBank:i.paymentBank,status:i.status,warehouseId:i.warehouseId,authorizedBy:i.authorizedBy,authorizedAt:i.authorizedAt,discountPercent:i.discountPercent,lines:i.lines.map(l=>({sku:l.sku,name:l.name,quantityPcs:l.quantityPcs,price:l.price,grossPrice:l.grossPrice,subtotal:l.subtotal}))};}
 export function projectState(state,user){
- const result=structuredClone(state);delete result.users;delete result.newArrivalSkus;result.creditNotes=(state.creditNotes??[]).map(n=>({...n,remaining:creditNoteRemaining(state,n).toString()}));result.creditNoteBalances={customers:state.customers.map(c=>({party:c.name,amount:creditNoteBalance(state,'customer',c.name).toString()})),suppliers:state.vendors.map(v=>({party:v.name,amount:creditNoteBalance(state,'supplier',v.name).toString()}))};result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
+ const result=structuredClone(state);result.orders=result.orders.map(o=>{const canChange=canChangeSalesOrder(state,o,'sales',user.role==='sales'?user.name:null);return {...o,canEditSo:canChange,canDeleteSo:canChange};});delete result.users;delete result.newArrivalSkus;result.creditNotes=(state.creditNotes??[]).map(n=>({...n,remaining:creditNoteRemaining(state,n).toString()}));result.creditNoteBalances={customers:state.customers.map(c=>({party:c.name,amount:creditNoteBalance(state,'customer',c.name).toString()})),suppliers:state.vendors.map(v=>({party:v.name,amount:creditNoteBalance(state,'supplier',v.name).toString()}))};result.invoices=state.invoices.map(i=>invoiceSettlement(state,i));result.bills=state.bills.map(b=>billSettlement(state,b));
  if(['admin2','superadmin'].includes(user.role))result.billDrafts=state.purchaseOrders.filter(po=>['Siap dikirim','Printed'].includes(po.status)&&po.authorizedBy&&!po.response).map(po=>({poId:po.id,orderId:po.orderId,supplier:po.supplier,taxOption:po.taxOption,discountPercent:po.discountPercent??'0',warehouseId:'lebak',lines:structuredClone(po.lines),status:'Draft · menunggu otorisasi Admin 2'}));
  if(['admin2','superadmin'].includes(user.role))result.ppnPosition=ppnPaymentPosition(state);
  if(['admin2','superadmin'].includes(user.role))result.invoiceDrafts=state.orders.filter(order=>!state.invoices.some(invoice=>invoice.orderId===order.id)).map(order=>({id:order.id,customer:order.customer,letterhead:order.letterhead??'B',discountPercent:order.discountPercent??'0',paymentTerms:order.paymentTerms}));
@@ -137,7 +137,7 @@ export function projectState(state,user){
  // Accounting chart is only sent as operational bank/expense selectors to admins.
  result.accounts=result.accounts.filter(a=>['cash_bank','expense'].includes(a.group)||a.id==='PPN-OUT');
  if(user.role==='sales'){
-  const orders=state.orders.filter(o=>o.salesperson===user.name),orderIds=new Set(orders.map(o=>o.id));
+  const orders=result.orders.filter(o=>o.salesperson===user.name),orderIds=new Set(orders.map(o=>o.id));
   const invoices=result.invoices.filter(i=>orderIds.has(i.orderId)).map(safeInvoice),invoiceIds=new Set(invoices.map(i=>i.id));
   return {products:state.products.map(p=>({sku:p.sku,name:p.name,size:p.size,color:p.color,sellingPrice:p.sellingPrice,unit:p.unit,notes:p.notes})),
    orderTracking:orderTracking(state,user),customers:state.customers.filter(c=>c.salesperson===user.name).map(({documentPhotos,...c})=>c),orders,invoices,

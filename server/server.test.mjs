@@ -460,3 +460,18 @@ test('Doni saves six successive sales orders with unique numbers and shortage PO
  const s=readState(f.db).state;assert.equal(s.orders.length,6);assert.equal(new Set(s.orders.map(o=>o.id)).size,6);assert.equal(new Set(s.orders.map(o=>o.customer)).size,6);assert.equal(s.purchaseOrders.length,5);assert.equal(s.reservations.reduce((n,r)=>n+r.quantityPcs,0),144);assert.equal(s.balances.find(b=>b.sku==='OXF-BLK-XL'&&b.warehouseId==='lebak').quantityPcs,144);assert.deepEqual(f.db.prepare('SELECT * FROM journals ORDER BY source').all(),ledgerBefore);
  assert.equal((await request(f.app,'/api/state',{headers:doni})).body.state.orders.length,6);assert.equal((await request(f.app,'/api/state',{headers:lutfi})).body.state.orders.length,0);verifyAudit(f.db);
 });
+test('SO edit/delete controls and server remain open for saved draft PO, then lock at Admin 1 authorization',async t=>{
+ const f=await fixture();t.after(()=>f.db.close());const sales=await f.login('doni'),a1=await f.login('admin1');
+ const input={customer:'Toko Demo Lebak',deliveryDate:'2027-01-15',letterhead:'B',lines:[{sku:'OXF-BLK-XL',qty:200,unit:'pcs'}]};
+ const run=async(h,a,i)=>{const r=await f.command(h,a,i);assert.equal(r.status,200,encode(r.body));return r;};
+ const projected=async()=> (await request(f.app,'/api/state',{headers:sales})).body.state.orders[0];
+ await run(sales,'so.create',input);let s=readState(f.db).state,orderId=s.orders[0].id,po=s.purchaseOrders[0];
+ await run(a1,'po.edit',{id:po.id,supplier:'Vendor Demo Sandang',warehouseId:'lebak',discountPercent:'0',paymentTerms:'Net 30',taxOption:'B',lines:po.lines});assert.equal((await projected()).canEditSo,true);assert.equal((await projected()).canDeleteSo,true);
+ await run(sales,'so.edit',{...input,id:orderId,lines:[{sku:'OXF-BLK-XL',qty:201,unit:'pcs'}]});s=readState(f.db).state;assert.equal(s.orders[0].id,orderId);assert.notEqual(s.purchaseOrders[0].id,po.id);assert.equal((await projected()).canEditSo,true);
+ await run(sales,'so.delete',{id:orderId});assert.equal(readState(f.db).state.reservations.length,0);
+ await run(sales,'so.create',input);s=readState(f.db).state;orderId=s.orders[0].id;po=s.purchaseOrders[0];
+ await run(a1,'po.edit',{id:po.id,supplier:'Vendor Demo Sandang',warehouseId:'lebak',discountPercent:'0',paymentTerms:'Net 30',taxOption:'B',lines:po.lines});const stale=readState(f.db).revision;
+ await run(a1,'po.approve',{id:po.id});const locked=await projected();assert.equal(locked.canEditSo,false);assert.equal(locked.canDeleteSo,false);const before=encode(readState(f.db));
+ assert.equal((await f.command(sales,'so.edit',{...input,id:orderId},{revision:stale})).status,409);
+ assert.notEqual((await f.command(sales,'so.edit',{...input,id:orderId})).status,200);assert.notEqual((await f.command(sales,'so.delete',{id:orderId})).status,200);assert.equal(encode(readState(f.db)),before);verifyAudit(f.db);
+});

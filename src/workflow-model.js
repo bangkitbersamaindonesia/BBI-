@@ -25,7 +25,7 @@ export function canChangeSalesOrder(store,order,role,salesOwner=null){
  if(!['Menunggu Admin 1','Stok dialokasikan','Perlu PO','PO dibuat'].includes(order.status))return false;
  if(['invoices','shipments','bills','receipts','returns','credits','lossSales'].some(key=>store[key]?.some(row=>row.orderId===order.id)))return false;
  return !store.purchaseOrders.some(po=>po.orderId===order.id &&
-  (po.status!=='Draft' || po.authorizedBy || po.response || po.history?.some(event=>event.before)));
+  (po.status!=='Draft' || po.authorizedBy || po.response));
 }
 
 function releaseSalesOrder(store,id){
@@ -38,7 +38,7 @@ function releaseSalesOrder(store,id){
 
 export function editSalesWorkflow(store,id,input,role){
  const original=store.orders.find(order=>order.id===id);
- if(!canChangeSalesOrder(store,original,role,input.salesOwner))throw Error('SO ini sudah diproses atau tidak dapat diedit.');
+ if(!canChangeSalesOrder(store,original,role,input.salesOwner))throw Error('SO dikunci setelah PO diotorisasi Admin 1 atau transaksi lanjutan diproses.');
  const draft=structuredClone(store);
  const position=draft.orders.findIndex(order=>order.id===id);
  releaseSalesOrder(draft,id);
