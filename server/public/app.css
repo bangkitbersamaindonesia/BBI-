@@ -79,3 +79,11 @@ body.nonexistent>header,.nota-preview nav,.nota-preview #notice,.nota-preview #w
 #catalog > .catalog-search label{margin-bottom:6px}
 #catalog > .catalog-search p{margin:6px 0;min-height:20px}
 #catalog .catalog-viewport tr[hidden]{display:none}
+
+#customer-list > .catalog-viewport{overflow:auto;overscroll-behavior-y:contain;scrollbar-gutter:stable}
+#customer-list > .catalog-viewport:focus-visible{outline:2px solid #2866d9;outline-offset:3px}
+#customer-list .catalog-viewport thead th{position:sticky;top:0;z-index:1;background:#f4f7fc;box-shadow:0 1px 0 #cad4e3}
+#customer-list .catalog-viewport tr[hidden]{display:none}
+#customer-list .customer-filters p{min-height:20px;margin:6px 0 14px}
+#customer-list table{min-width:680px}
+@media print{#customer-list > .catalog-viewport{max-height:none!important;overflow:visible}#customer-list .catalog-viewport thead th{position:static}}
