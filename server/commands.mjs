@@ -1,3 +1,4 @@
+import {appendCatalogueToSalesOrder} from './sales-order-append.mjs';
 import {confirmShipping,shippingWorkspace} from './shipping-confirmations.mjs';
 import {orderTracking} from './order-tracking.mjs';
 import {payCommission} from './commission-payments.mjs';
@@ -24,7 +25,7 @@ export const permissions={
  'product.edit':['admin1','admin2','admin3','superadmin'],
  'product.save':['admin1','admin2','admin3','superadmin'],'product.delete':['admin1','admin2','admin3','superadmin'],
  'vendor.save':['admin1','admin2','superadmin'],
- 'so.create':['sales','superadmin'],'so.edit':['sales','superadmin'],'so.delete':['sales','superadmin'],
+ 'so.append':['sales','superadmin'],'so.create':['sales','superadmin'],'so.edit':['sales','superadmin'],'so.delete':['sales','superadmin'],
  'po.create':['admin1','superadmin'],'po.edit':['admin1','superadmin'],'po.approve':['admin1','superadmin'],'po.print':['admin1','admin2','superadmin'],
  'bill.finalize':['admin2','superadmin'],'invoice.issue':['admin2','superadmin'],
  'credit-note.request':['admin1','admin3','superadmin'],'return.request':['admin1','admin3','superadmin'],'return.decide':['admin1','superadmin'],
@@ -68,6 +69,7 @@ export function applyCommand(state,user,action,input){
   if(action==='so.edit'&&!state.orders.some(o=>o.id===input.id&&o.salesperson===owner))throw failure('SO bukan milik Sales ini.',403);
   result=action==='so.create'?submitSalesWorkflow(state,data,'sales'):editSalesWorkflow(state,input.id,data,'sales');break;
  }
+ case 'so.append':result=appendCatalogueToSalesOrder(state,input,user);break;
  case 'so.delete':deleteSalesWorkflow(state,input.id,'sales',user.role==='sales'?user.name:null);break;
  case 'po.create':case 'po.edit':{
   if(!state.vendors.some(v=>v.name===input.supplier&&v.active!==false))throw failure('Pilih vendor aktif.');
